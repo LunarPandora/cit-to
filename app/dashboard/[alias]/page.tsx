@@ -1,0 +1,270 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound, redirect } from 'next/navigation';
+import { ArrowLeft, Download, ExternalLink, QrCode } from 'lucide-react';
+
+import { CopyButton, StatusBadge } from '@/components/aliases/aliases-section';
+import { HitChart } from '@/components/dashboard/hit-chart';
+import { normalizeSlug } from '@/lib/alias';
+import { formatDate } from '@/lib/date';
+import { isDemoSource } from '@/lib/env';
+import { getRepository } from '@/lib/repo';
+import {
+  UnauthorizedError,
+  type Alias,
+  type AliasTrafficDetail,
+} from '@/lib/repo/types';
+import { getSession } from '@/lib/session';
+import {
+  cardClass,
+  eyebrowClass,
+  ghostButtonClass,
+  metaLabelClass,
+  secondaryButtonClass,
+} from '@/lib/styles';
+
+export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = { title: 'Alias statistics' };
+
+const EMPTY_TRAFFIC: AliasTrafficDetail = {
+  alias: '',
+  hits_7d: 0,
+  hits_30d: 0,
+  hits_total: 0,
+  expired_30d: 0,
+  qr_downloads_30d: 0,
+  last_hit_day: null,
+  days: [],
+  channels: [],
+  referrers: [],
+};
+
+function Stat({ label, value, hint }: { label: string; value: number; hint: string }) {
+  return (
+    <div className="bg-surface px-4 py-3.5">
+      <p className={metaLabelClass}>{label}</p>
+      <p className="mt-1.5 flex items-baseline gap-1.5">
+        <span className="tnum font-display text-[24px] font-bold leading-none tracking-[-0.02em] text-ink">
+          {value.toLocaleString('en-GB')}
+        </span>
+        <span className="text-[11.5px] text-ink-soft/80">{hint}</span>
+      </p>
+    </div>
+  );
+}
+
+function Breakdown({
+  title,
+  hint,
+  rows,
+  empty,
+}: {
+  title: string;
+  hint: string;
+  rows: { name: string; hits: number }[];
+  empty: string;
+}) {
+  const total = rows.reduce((sum, row) => sum + row.hits, 0);
+  const peak = Math.max(1, ...rows.map((row) => row.hits));
+
+  return (
+    <section className={cardClass + ' p-4 sm:p-5'}>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="font-display text-[15px] font-bold text-ink">{title}</h2>
+        {total > 0 ? (
+          <span className="tnum text-[11.5px] text-ink-soft/80">
+            {total.toLocaleString('en-GB')}
+          </span>
+        ) : null}
+      </div>
+      <p className="mt-1 text-[12px] leading-relaxed text-ink-soft/80">{hint}</p>
+
+      {rows.length === 0 ? (
+        <p className="mt-4 text-[13px] text-ink-soft">{empty}</p>
+      ) : (
+        <ul className="mt-4 space-y-3">
+          {rows.slice(0, 6).map((row) => (
+            <li key={row.name}>
+              <div className="flex items-baseline justify-between gap-3 text-[12.5px]">
+                <span className="truncate text-ink">
+                  {row.name === 'direct' ? 'Direct / no referrer' : row.name}
+                </span>
+                <span className="tnum shrink-0 text-ink-soft">
+                  {row.hits.toLocaleString('en-GB')}
+                </span>
+              </div>
+              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-canvas">
+                <div
+                  className="h-full rounded-full bg-brand-700/70"
+                  style={{ width: `${Math.max(4, (row.hits / peak) * 100)}%` }}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export default async function AliasStatsPage({
+  params,
+}: {
+  params: Promise<{ alias: string }>;
+}) {
+  const session = await getSession();
+  if (!session) redirect('/login?next=/dashboard');
+
+  const slug = normalizeSlug((await params).alias);
+
+  let alias: Alias | null = null;
+  let traffic: AliasTrafficDetail | null = null;
+
+  try {
+    const repository = await getRepository(session);
+    alias = await repository.findAnyByAlias(slug);
+    if (alias) traffic = await repository.trafficFor(slug, 30);
+  } catch (error) {
+    if (error instanceof UnauthorizedError) redirect('/login?expired=1');
+  }
+
+  if (!alias) notFound();
+
+  const stats = traffic ?? EMPTY_TRAFFIC;
+  const qrPath = `/api/qr/${encodeURIComponent(alias.alias)}`;
+  const encodeNote = `cit.to/${alias.alias}?src=qr`;
+
+  return (
+    <div className="space-y-6">
+      <Link
+        href="/dashboard"
+        className="inline-flex items-center gap-1.5 text-[13px] text-ink-soft transition hover:text-ink"
+      >
+        <ArrowLeft className="size-3.5" />
+        All short links
+      </Link>
+
+      <header className="border-b border-line pb-6">
+        <p className={eyebrowClass}>Alias statistics</p>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h1 className="font-display text-[26px] font-bold leading-[1.12] tracking-[-0.02em] text-ink sm:text-[30px]">
+            <span className="text-ink-soft/45">cit.to/</span>
+            {alias.alias}
+          </h1>
+          <StatusBadge alias={alias} />
+        </div>
+
+        <div className="mt-3 flex min-w-0 items-center gap-1">
+          <span className="truncate text-[13px] text-ink-soft" title={alias.value}>
+            {alias.value}
+          </span>
+          <CopyButton value={alias.value} />
+          <a
+            href={alias.value}
+            target="_blank"
+            rel="noreferrer noopener"
+            aria-label="Open destination"
+            title="Open destination"
+            className={ghostButtonClass}
+          >
+            <ExternalLink className="size-3.5" />
+          </a>
+        </div>
+
+        <p className="tnum mt-2 text-[12px] text-ink-soft/80">
+          {formatDate(alias.start_date)} → {formatDate(alias.end_date)}
+          {alias.created_by ? ` · created by ${alias.created_by}` : ''}
+        </p>
+      </header>
+
+      <section
+        aria-label="Traffic summary"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-card sm:grid-cols-4"
+      >
+        <Stat label="Hits · 30d" value={stats.hits_30d} hint="redirects" />
+        <Stat label="Hits · 7d" value={stats.hits_7d} hint="this week" />
+        <Stat label="Expired · 30d" value={stats.expired_30d} hint="missed" />
+        <Stat label="QR · 30d" value={stats.qr_downloads_30d} hint="downloads" />
+      </section>
+
+      <section className={cardClass + ' p-4 sm:p-5'}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <p className={metaLabelClass}>Daily hits</p>
+            <h2 className="mt-1 font-display text-[16px] font-bold text-ink">Last 30 days</h2>
+          </div>
+          <a
+            href={`/api/export/hits?days=30&alias=${encodeURIComponent(alias.alias)}`}
+            className={secondaryButtonClass}
+          >
+            <Download className="size-4" />
+            Export CSV
+          </a>
+        </div>
+
+        <HitChart days={stats.days} />
+
+        <p className="tnum mt-4 text-[11.5px] text-ink-soft/80">
+          {stats.hits_total.toLocaleString('en-GB')} hits all time
+          {stats.last_hit_day ? ` · last followed ${formatDate(stats.last_hit_day)}` : ''}
+        </p>
+      </section>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Breakdown
+          title="Referrers"
+          hint="Where the click came from, host only — no full URLs are stored."
+          rows={stats.referrers}
+          empty="No referrers recorded yet."
+        />
+        <Breakdown
+          title="Channels"
+          hint="Set by a ?src= parameter. QR codes are tagged at generation, so print and email stay apart."
+          rows={stats.channels}
+          empty="No channel tags yet."
+        />
+      </div>
+
+      <section className={cardClass + ' grid gap-4 p-4 sm:grid-cols-[auto_1fr] sm:items-center sm:p-5'}>
+        <div className="w-fit rounded-xl border border-line bg-white p-2">
+          <img
+            src={`${qrPath}?size=132&count=0`}
+            alt={`QR code for cit.to/${alias.alias}`}
+            width={132}
+            height={132}
+            className="size-[132px]"
+          />
+        </div>
+
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 font-display text-[15px] font-bold text-ink">
+            <QrCode className="size-4 text-brand-700" />
+            QR code
+          </p>
+          <p className="mt-1.5 max-w-md text-[12.5px] leading-relaxed text-ink-soft">
+            Encodes <span className="font-mono text-[11.5px] text-ink">{encodeNote}</span>, so every
+            scan lands in the Channels breakdown as <span className="font-medium">qr</span>. Downloads
+            are counted separately from scans.
+          </p>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <a href={`${qrPath}?format=svg&size=512`} className={secondaryButtonClass}>
+              <Download className="size-4" />
+              Download SVG
+            </a>
+            <a href={`${qrPath}?format=png&size=1024`} className={secondaryButtonClass}>
+              <Download className="size-4" />
+              PNG
+            </a>
+          </div>
+
+          <p className="tnum mt-2 text-[11.5px] text-ink-soft/80">
+            {stats.qr_downloads_30d.toLocaleString('en-GB')} downloads in the last 30 days
+            {isDemoSource ? ' · demo counters' : ''}
+          </p>
+        </div>
+      </section>
+    </div>
+  );
+}

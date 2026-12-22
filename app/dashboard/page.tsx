@@ -1,0 +1,132 @@
+import type { Metadata } from 'next';
+import { Download, Info } from 'lucide-react';
+import { redirect } from 'next/navigation';
+
+import { AliasesSection } from '@/components/aliases/aliases-section';
+import { PageHeader } from '@/components/dashboard/page-header';
+import { applyQuery, parseQuery, type AliasRow } from '@/lib/aliases-view';
+import { validity } from '@/lib/date';
+import { isDemoSource } from '@/lib/env';
+import { getRepository } from '@/lib/repo';
+import { UnauthorizedError, type Alias } from '@/lib/repo/types';
+import { getSession } from '@/lib/session';
+import { metaLabelClass, secondaryButtonClass } from '@/lib/styles';
+
+export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = { title: 'Short links' };
+
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const session = await getSession();
+  if (!session) redirect('/login?next=/dashboard');
+
+  const query = parseQuery(await searchParams);
+
+  let rows: Alias[] = [];
+  let hits30 = 0;
+  let qr30 = 0;
+  let loadError: string | null = null;
+  let unauthorized = false;
+
+  try {
+    const repository = await getRepository(session);
+    rows = await repository.list();
+    const traffic = await repository.traffic();
+    const byAlias = new Map(traffic.map((entry) => [entry.alias.toLowerCase(), entry]));
+    hits30 = traffic.reduce((sum, entry) => sum + entry.hits_30d, 0);
+    qr30 = traffic.reduce((sum, entry) => sum + entry.qr_downloads_30d, 0);
+    rows = rows.map((row) => {
+      const entry = byAlias.get(row.alias.toLowerCase());
+      return Object.assign(row, {
+        hits_7d: entry?.hits_7d ?? 0,
+        hits_30d: entry?.hits_30d ?? 0,
+        hits_total: entry?.hits_total ?? 0,
+        last_hit_day: entry?.last_hit_day ?? null,
+      }) as AliasRow;
+    });
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      unauthorized = true;
+    } else {
+      loadError = error instanceof Error ? error.message : 'Could not load short links.';
+    }
+  }
+
+  if (unauthorized) redirect('/login?expired=1');
+
+  const view = applyQuery(rows as AliasRow[], query);
+  const live = rows.filter((row) => ['active', 'always'].includes(validity(row))).length;
+  const scheduled = rows.filter((row) => validity(row) === 'scheduled').length;
+  const expired = rows.filter((row) => validity(row) === 'expired').length;
+
+  const stats = [
+    { label: 'Total', value: rows.length, hint: 'in workspace' },
+    { label: 'Live', value: live, hint: 'resolving now' },
+    { label: 'Scheduled', value: scheduled, hint: 'start later' },
+    { label: 'Expired', value: expired, hint: 'retired' },
+    { label: 'Hits · 30d', value: hits30, hint: 'redirects' },
+    { label: 'QR · 30d', value: qr30, hint: 'downloads' },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Workspace"
+        title="Short links"
+        description="Every alias on cit.to, with the dates that decide when it works and the traffic it is still pulling. Search, edit or retire a link without touching the flyer it was printed on."
+        actions={
+          <a href="/api/export/hits?days=30" className={secondaryButtonClass}>
+            <Download className="size-4" />
+            Export CSV
+          </a>
+        }
+      />
+
+      <section
+        aria-label="Link summary"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-card sm:grid-cols-3 lg:grid-cols-6"
+      >
+        {stats.map((stat) => (
+          <div key={stat.label} className="bg-surface px-4 py-3.5">
+            <p className={metaLabelClass}>{stat.label}</p>
+            <p className="mt-1.5 flex items-baseline gap-1.5">
+              <span className="tnum font-display text-[24px] font-bold leading-none tracking-[-0.02em] text-ink">
+                {stat.value.toLocaleString('en-GB')}
+              </span>
+              <span className="text-[11.5px] text-ink-soft/80">{stat.hint}</span>
+            </p>
+          </div>
+        ))}
+      </section>
+
+      {isDemoSource ? (
+        <p className="flex items-start gap-2 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5 text-[13px] leading-relaxed text-amber-900">
+          <Info className="mt-0.5 size-3.5 shrink-0" />
+          <span>
+            <span className="font-medium">Demo data.</span> Links and 62 days of traffic live in
+            memory and reset when the server restarts. Set{' '}
+            <span className="rounded bg-amber-100/80 px-1 py-px font-mono text-[11px]">
+              DATA_SOURCE=api
+            </span>{' '}
+            once the production database is connected.
+          </span>
+        </p>
+      ) : null}
+
+      {loadError ? (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5">
+          <h2 className="font-display text-[15px] font-bold text-rose-900">
+            Could not load short links
+          </h2>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-rose-800">{loadError}</p>
+        </div>
+      ) : (
+        <AliasesSection rows={view.rows} total={view.total} query={{ ...query, page: view.page }} />
+      )}
+    </div>
+  );
+}
