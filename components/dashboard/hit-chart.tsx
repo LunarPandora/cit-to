@@ -1,6 +1,12 @@
 import { formatShortDay } from '@/lib/date';
 
-export function HitChart({ days }: { days: { day: string; hits: number; expired: number }[] }) {
+export function HitChart({
+  days,
+  endLabel = 'Today',
+}: {
+  days: { day: string; hits: number; expired: number }[];
+  endLabel?: string;
+}) {
   if (days.length === 0) {
     return (
       <p className="mt-5 rounded-xl border border-dashed border-line px-4 py-10 text-center text-[13px] text-ink-soft">
@@ -18,7 +24,7 @@ export function HitChart({ days }: { days: { day: string; hits: number; expired:
       <div
         className="flex h-32 items-end gap-[2px] sm:gap-1"
         role="img"
-        aria-label={`Daily hits for the last ${days.length} days, ${total} hits in total.`}
+        aria-label={`Daily hits for ${days.length} days, ${total} hits in total.`}
       >
         {days.map((entry) => {
           const hits = (entry.hits / peak) * 100;
@@ -51,7 +57,7 @@ export function HitChart({ days }: { days: { day: string; hits: number; expired:
       <div className="mt-2 flex items-center justify-between border-t border-line/70 pt-2 text-[11px] text-ink-soft/70">
         <span>{formatShortDay(days[0].day)}</span>
         <span>{formatShortDay(middle.day)}</span>
-        <span>Today</span>
+        <span>{endLabel}</span>
       </div>
       <div className="mt-3 flex items-center gap-4 text-[11px] text-ink-soft/80">
         <span className="inline-flex items-center gap-1.5">

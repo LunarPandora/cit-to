@@ -1,5 +1,5 @@
 import { API_BASE_URL } from '../env';
-import { normalizeDate } from '../date';
+import { normalizeDate, rangeDays } from '../date';
 import {
   AliasError,
   UnauthorizedError,
@@ -210,16 +210,24 @@ export function httpRepository(token: string): AliasRepository {
       return body.map((row) => normalizeTraffic(row as Record<string, unknown>));
     },
 
-    async trafficFor(slug, days = 30) {
-      const response = await call(
-        `/url_redirects/${encodeURIComponent(slug)}/traffic?days=${days}`,
-      );
+    async trafficFor(slug, range) {
+      const query = range
+        ? `from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`
+        : 'days=30';
+      const response = await call(`/url_redirects/${encodeURIComponent(slug)}/traffic?${query}`);
       if (response.status === 404) return null;
       const body = await readJson(response);
       if (!response.ok || !body || typeof body !== 'object') {
         throw new AliasError(messageFrom(body, 'Could not load traffic.'), response.status);
       }
-      return normalizeTrafficDetail(body as Record<string, unknown>);
+      const detail = normalizeTrafficDetail(body as Record<string, unknown>);
+      if (range) {
+        const byDay = new Map(detail.days.map((entry) => [entry.day, entry]));
+        detail.days = rangeDays(range.from, range.to).map(
+          (day) => byDay.get(day) ?? { day, hits: 0, expired: 0 },
+        );
+      }
+      return detail;
     },
 
     async trafficOverview(days = 30) {

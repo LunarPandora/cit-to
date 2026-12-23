@@ -40,6 +40,43 @@ export function daysBack(count: number, now: Date = new Date()): string[] {
   return Array.from({ length: count }, (_, index) => shiftDay(today, index - (count - 1)));
 }
 
+/** Every UTC day from `from` to `to`, inclusive, oldest first. */
+export function rangeDays(from: string, to: string): string[] {
+  const start = normalizeDate(from);
+  const end = normalizeDate(to);
+  if (!start || !end || start > end) return [];
+  const days: string[] = [];
+  let cursor = start;
+  while (cursor <= end && days.length < 366) {
+    days.push(cursor);
+    cursor = shiftDay(cursor, 1);
+  }
+  return days;
+}
+
+/**
+ * Turns requested stats dates into a valid window: newest day no later than
+ * today, oldest day no more than a year back, defaulting to the last 30 days.
+ */
+export function resolveRange(
+  fromRaw: string | undefined,
+  toRaw: string | undefined,
+  now: Date = new Date(),
+): { from: string; to: string } {
+  const today = dayKey(now);
+  let to = normalizeDate(toRaw) ?? today;
+  if (to > today) to = today;
+  let from = normalizeDate(fromRaw) ?? shiftDay(to, -29);
+  if (from > to) {
+    const swap = from;
+    from = to;
+    to = swap;
+  }
+  const minFrom = shiftDay(to, -364);
+  if (from < minFrom) from = minFrom;
+  return { from, to };
+}
+
 export function formatShortDay(value: string): string {
   const parsed = new Date(`${value.slice(0, 10)}T00:00:00Z`);
   if (Number.isNaN(parsed.getTime())) return value;

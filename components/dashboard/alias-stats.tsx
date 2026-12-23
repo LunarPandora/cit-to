@@ -7,7 +7,7 @@ import { HitChart } from '@/components/dashboard/hit-chart';
 import { Breakdown } from '@/components/dashboard/traffic-breakdown';
 import { getSessionAccess } from '@/lib/access';
 import { normalizeSlug } from '@/lib/alias';
-import { formatDate } from '@/lib/date';
+import { dayKey, formatDate, formatShortDay, resolveRange } from '@/lib/date';
 import { isDemoSource } from '@/lib/env';
 import {
   BROWSER_LABEL,
@@ -62,7 +62,20 @@ function Stat({ label, value, hint }: { label: string; value: number; hint: stri
   );
 }
 
-export async function AliasStatsView({ rawAlias }: { rawAlias: string }) {
+const dateInputClass =
+  'h-10 rounded-[10px] border border-line bg-surface px-3 text-[14px] text-ink outline-none transition hover:border-ink-soft/25 focus:border-brand-300 focus:ring-[3px] focus:ring-brand-100/80';
+
+export async function AliasStatsView({
+  rawAlias,
+  rawFrom,
+  rawTo,
+}: {
+  rawAlias: string;
+  rawFrom?: string;
+  rawTo?: string;
+}) {
+  const range = resolveRange(rawFrom, rawTo);
+  const today = dayKey();
   const session = await getSession();
   if (!session) redirect('/login?next=/dashboard');
 
@@ -83,7 +96,7 @@ export async function AliasStatsView({ rawAlias }: { rawAlias: string }) {
     const repository = await getRepository(session);
     alias = await repository.findAnyByAlias(literal);
     if (!alias && slug !== literal) alias = await repository.findAnyByAlias(slug);
-    if (alias) traffic = await repository.trafficFor(alias.alias, 30);
+    if (alias) traffic = await repository.trafficFor(alias.alias, range);
   } catch (error) {
     if (error instanceof UnauthorizedError) redirect('/api/auth/session-expired');
   }
@@ -137,6 +150,43 @@ export async function AliasStatsView({ rawAlias }: { rawAlias: string }) {
         </p>
       </header>
 
+      <form
+        method="get"
+        action="/dashboard/stats"
+        className="flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-surface p-4 shadow-card sm:p-5"
+      >
+        <input type="hidden" name="alias" value={alias.alias} />
+        <label className="flex flex-col gap-1.5">
+          <span className={metaLabelClass}>From</span>
+          <input
+            type="date"
+            name="from"
+            defaultValue={range.from}
+            max={today}
+            className={dateInputClass}
+          />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className={metaLabelClass}>To</span>
+          <input
+            type="date"
+            name="to"
+            defaultValue={range.to}
+            max={today}
+            className={dateInputClass}
+          />
+        </label>
+        <button type="submit" className={secondaryButtonClass}>
+          Apply range
+        </button>
+        <Link
+          href={`/dashboard/stats?alias=${encodeURIComponent(alias.alias)}`}
+          className="ml-auto text-[12.5px] text-ink-soft underline-offset-2 transition hover:text-ink hover:underline"
+        >
+          Reset to last 30 days
+        </Link>
+      </form>
+
       <section
         aria-label="Traffic summary"
         className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-card sm:grid-cols-4"
@@ -151,7 +201,9 @@ export async function AliasStatsView({ rawAlias }: { rawAlias: string }) {
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <p className={metaLabelClass}>Daily hits</p>
-            <h2 className="mt-1 font-display text-[16px] font-bold text-ink">Last 30 days</h2>
+            <h2 className="mt-1 font-display text-[16px] font-bold text-ink">
+              {formatDate(range.from)} → {formatDate(range.to)}
+            </h2>
           </div>
           <a
             href={`/api/export/hits?days=30&alias=${encodeURIComponent(alias.alias)}`}
@@ -162,13 +214,21 @@ export async function AliasStatsView({ rawAlias }: { rawAlias: string }) {
           </a>
         </div>
 
-        <HitChart days={stats.days} />
+        <HitChart
+          days={stats.days}
+          endLabel={range.to === today ? 'Today' : formatShortDay(range.to)}
+        />
 
         <p className="tnum mt-4 text-[11.5px] text-ink-soft/80">
           {stats.hits_total.toLocaleString('en-GB')} hits all time
           {stats.last_hit_day ? ` · last followed ${formatDate(stats.last_hit_day)}` : ''}
         </p>
       </section>
+
+      <p className="tnum text-[12px] text-ink-soft/80">
+        Device, system, browser, country, referrer and channel counts cover{' '}
+        {formatDate(range.from)} → {formatDate(range.to)}.
+      </p>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Breakdown

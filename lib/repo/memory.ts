@@ -1,6 +1,6 @@
 import { buildDemoTraffic } from '../fixtures/traffic';
 import { DEMO_ALIASES } from '../fixtures/aliases';
-import { dayKey, daysBack, normalizeDate, shiftDay } from '../date';
+import { dayKey, daysBack, normalizeDate, rangeDays, shiftDay } from '../date';
 import { DEMO_USER } from '../fixtures/user';
 import {
   AliasError,
@@ -245,14 +245,14 @@ export function memoryRepository(): AliasRepository {
       return [...grouped.values()].map((entry) => summarize(entry.name, entry.tallies));
     },
 
-    async trafficFor(slug, days = 30) {
+    async trafficFor(slug, range) {
       const state = store();
       const target = slug.toLowerCase();
       const row = state.rows.find((item) => item.alias.toLowerCase() === target);
       if (!row) return null;
 
       const tallies = state.traffic.filter((tally) => tally.alias.toLowerCase() === target);
-      const window = daysBack(days);
+      const window = range ? rangeDays(range.from, range.to) : daysBack(30);
       const inWindow = new Set(window);
       const recent = tallies.filter((tally) => inWindow.has(tally.day));
       const byDay = new Map(recent.map((tally) => [tally.day, tally]));

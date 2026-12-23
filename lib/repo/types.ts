@@ -71,6 +71,8 @@ export type AliasTrafficDetail = AliasTraffic & {
   countries: Breakdown;
 };
 
+export type TrafficRange = { from: string; to: string };
+
 /** Visitor breakdown summed over every alias in the day window. */
 export type TrafficOverview = {
   devices: Breakdown;
@@ -98,7 +100,7 @@ export interface AliasRepository {
   remove(id: number): Promise<void>;
   recordHit(hit: HitInput): Promise<void>;
   traffic(): Promise<AliasTraffic[]>;
-  trafficFor(slug: string, days?: number): Promise<AliasTrafficDetail | null>;
+  trafficFor(slug: string, range?: TrafficRange): Promise<AliasTrafficDetail | null>;
   trafficOverview(days?: number): Promise<TrafficOverview>;
   trafficDays(days?: number): Promise<TrafficDay[]>;
 }
