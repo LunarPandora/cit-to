@@ -31,7 +31,7 @@ function Logomark({ className }: { className?: string }) {
 
 export function BrandMark({
   className,
-  href = '/',
+  href = '/dashboard',
   showTagline = true,
 }: {
   className?: string;

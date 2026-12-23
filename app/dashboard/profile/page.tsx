@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 
 import { PageHeader } from '@/components/dashboard/page-header';
 import { ProfilePanels } from '@/components/profile/profile-panels';
+import { getSessionAccess, roleLabel } from '@/lib/access';
 import { getSession } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -12,6 +13,7 @@ export const metadata: Metadata = { title: 'Profile' };
 export default async function ProfilePage() {
   const session = await getSession();
   if (!session) redirect('/login?next=/dashboard/profile');
+  const access = await getSessionAccess(session);
 
   return (
     <div className="space-y-6">
@@ -25,8 +27,9 @@ export default async function ProfilePage() {
         name={session.name}
         email={session.email}
         role={session.role ?? null}
+        accessLabel={roleLabel(access.role)}
         provider={session.provider}
-        canChangePassword={Boolean(session.apiToken && session.userId)}
+        canChangePassword={session.provider === 'password' && Boolean(session.apiToken && session.userId)}
       />
     </div>
   );

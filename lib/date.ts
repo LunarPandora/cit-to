@@ -50,6 +50,20 @@ export function formatShortDay(value: string): string {
   }).format(parsed);
 }
 
+export function formatDateTime(value: string): string {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return '—';
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+    timeZoneName: 'short',
+  }).format(parsed);
+}
+
 export function formatDate(value: string | null): string {
   if (!value) return '—';
   const parsed = new Date(`${value.slice(0, 10)}T00:00:00Z`);

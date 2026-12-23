@@ -36,12 +36,14 @@ export function ProfilePanels({
   name,
   email,
   role,
+  accessLabel,
   provider,
   canChangePassword,
 }: {
   name: string;
   email: string;
   role: string | null;
+  accessLabel: string;
   provider: string;
   canChangePassword: boolean;
 }) {
@@ -103,6 +105,7 @@ export function ProfilePanels({
           <Row label="Name" value={name} />
           <Row label="Email" value={email} />
           <Row label="Access role" value={role ?? 'Not reported by the API'} />
+          <Row label="cit.to access" value={accessLabel} />
           <Row label="Sign-in method" value={PROVIDER_LABEL[provider] ?? provider} />
         </dl>
 

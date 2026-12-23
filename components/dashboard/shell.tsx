@@ -1,12 +1,13 @@
 'use client';
 
-import { LayoutList, UserRound } from 'lucide-react';
+import { LayoutList, ShieldCheck, UserRound } from 'lucide-react';
 import { motion } from 'motion/react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import { BrandMark } from '@/components/brand-mark';
 import { SignOutButton } from '@/components/auth/sign-out-button';
+import { roleLabel, type AccessRole } from '@/lib/access-shared';
 import { cn } from '@/lib/cn';
 import { metaLabelClass } from '@/lib/styles';
 import { PageTransition } from './page-transition';
@@ -15,6 +16,8 @@ const NAV = [
   { href: '/dashboard', label: 'Short links', icon: LayoutList },
   { href: '/dashboard/profile', label: 'Profile', icon: UserRound },
 ];
+
+const ADMIN_NAV = { href: '/dashboard/admin', label: 'Admin', icon: ShieldCheck };
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -50,12 +53,15 @@ export function DashboardShell({
   children,
   user,
   isDemo,
+  accessRole,
 }: {
   children: React.ReactNode;
   user: { name: string; email: string; role?: string; provider: string };
   isDemo: boolean;
+  accessRole: AccessRole;
 }) {
   const pathname = usePathname();
+  const nav = accessRole === 'admin' ? [...NAV, ADMIN_NAV] : NAV;
 
   const isActive = (href: string) =>
     href === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(href);
@@ -71,7 +77,7 @@ export function DashboardShell({
         <nav className="flex flex-1 flex-col gap-0.5 px-3">
           <p className={cn(metaLabelClass, 'px-2 pb-2')}>Workspace</p>
 
-          {NAV.map((item) => {
+          {nav.map((item) => {
             const active = isActive(item.href);
             const Icon = item.icon;
             return (
@@ -92,9 +98,6 @@ export function DashboardShell({
                 ) : null}
                 <Icon className="relative size-4" />
                 <span className="relative">{item.label}</span>
-                {active ? (
-                  <span className="relative ml-auto size-1 rounded-full bg-brand-600" />
-                ) : null}
               </Link>
             );
           })}
@@ -117,7 +120,7 @@ export function DashboardShell({
                 {user.name}
               </p>
               <p className="truncate text-[12px] text-ink-soft">
-                {user.role ?? PROVIDER_LABEL[user.provider] ?? 'Signed in'}
+                {roleLabel(accessRole)} · {PROVIDER_LABEL[user.provider] ?? 'Signed in'}
               </p>
             </div>
             <SignOutButton compact className="ml-auto" />
@@ -129,7 +132,7 @@ export function DashboardShell({
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-surface/90 px-4 py-2.5 backdrop-blur lg:hidden">
           <BrandMark showTagline={false} />
           <nav className="flex items-center gap-0.5">
-            {NAV.map((item) => {
+            {nav.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.href);
               return (

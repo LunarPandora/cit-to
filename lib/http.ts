@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { AccessError } from './access';
 import { ApiError } from './api';
 import { AliasError, UnauthorizedError } from './repo/types';
 
@@ -11,6 +12,9 @@ export function jsonError(error: unknown): NextResponse {
     return NextResponse.json({ error: error.message }, { status: error.status });
   }
   if (error instanceof AliasError) {
+    return NextResponse.json({ error: error.message }, { status: error.status });
+  }
+  if (error instanceof AccessError) {
     return NextResponse.json({ error: error.message }, { status: error.status });
   }
   console.error('[cit.to]', error);

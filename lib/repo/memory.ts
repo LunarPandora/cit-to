@@ -134,7 +134,7 @@ export function memoryRepository(): AliasRepository {
       return match ? { ...match } : null;
     },
 
-    async create(input: AliasInput) {
+    async create(input: AliasInput, owner?: string) {
       const state = store();
       if (state.rows.some((row) => row.alias.toLowerCase() === input.alias.toLowerCase())) {
         throw new AliasError('That short URL is already taken.');
@@ -147,7 +147,7 @@ export function memoryRepository(): AliasRepository {
         start_date: input.start_date,
         end_date: input.end_date,
         description: null,
-        created_by: DEMO_USER.name,
+        created_by: owner ?? DEMO_USER.email,
         created_at: now,
         updated_at: now,
       };

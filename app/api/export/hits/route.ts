@@ -1,3 +1,4 @@
+import { getSessionAccess, logActivity } from '@/lib/access';
 import { normalizeSlug } from '@/lib/alias';
 import { getRepository } from '@/lib/repo';
 import { getSession } from '@/lib/session';
@@ -18,12 +19,22 @@ export async function GET(request: Request) {
     });
   }
 
+  const access = await getSessionAccess(session);
+  if (!access.approved) {
+    return new Response('Your account is waiting for admin approval. Export is not available yet.', {
+      status: 403,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    });
+  }
+
   const url = new URL(request.url);
   const days = Math.min(365, Math.max(1, Math.floor(Number(url.searchParams.get('days')) || 30)));
   const only = normalizeSlug(url.searchParams.get('alias') ?? '');
 
   let rows = await (await getRepository(session)).trafficDays(days).catch(() => []);
   if (only) rows = rows.filter((row) => row.alias.toLowerCase() === only);
+
+  await logActivity(session, 'export.csv', only || 'all links', `Last ${days} days`);
 
   const header = 'alias,day,hits,expired,missing,qr_downloads';
   const body = [

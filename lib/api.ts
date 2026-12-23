@@ -137,7 +137,8 @@ export async function changePassword(
 
 export async function logoutApi(token: string): Promise<void> {
   try {
-    await authorizedFetch('/hr/user/logout', token, {
+    // Accepts both HR password tokens and cit.to Google tokens.
+    await authorizedFetch('/cit/logout', token, {
       method: 'POST',
       body: JSON.stringify({}),
     });
@@ -146,24 +147,50 @@ export async function logoutApi(token: string): Promise<void> {
   }
 }
 
-/**
- * Exchanges a Google ID token for a Passport access token.
- *
- * The legacy API has no such endpoint yet. Until it does, this returns null and
- * Google sessions work for reading the app but cannot call the API.
- */
-export async function exchangeGoogleIdToken(idToken: string): Promise<string | null> {
+export type GoogleExchangeResult = {
+  accessToken: string;
+  user: ApiUser | null;
+};
+
+async function exchangeGoogleIdentity(
+  payload: Record<string, string>,
+): Promise<GoogleExchangeResult | null> {
   try {
     const response = await fetch(`${API_BASE_URL}/auth/google/exchange`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ id_token: idToken }),
+      body: JSON.stringify(payload),
       cache: 'no-store',
     });
     if (!response.ok) return null;
     const body = await readJson(response);
-    return body && typeof body.access_token === 'string' ? body.access_token : null;
+    if (!body || typeof body.access_token !== 'string') return null;
+
+    const rawUser =
+      body.user && typeof body.user === 'object' ? (body.user as Record<string, unknown>) : null;
+    const user: ApiUser | null = rawUser
+      ? {
+          id: Number(rawUser.id ?? 0),
+          name: typeof rawUser.name === 'string' ? rawUser.name : '',
+          email: typeof rawUser.email === 'string' ? rawUser.email : '',
+          access_role: typeof rawUser.access_role === 'string' ? rawUser.access_role : null,
+        }
+      : null;
+
+    return { accessToken: body.access_token, user };
   } catch {
     return null;
   }
+}
+
+/** Exchanges a verified Google ID token for a cit.to API token. */
+export async function exchangeGoogleIdToken(idToken: string): Promise<GoogleExchangeResult | null> {
+  return exchangeGoogleIdentity({ id_token: idToken });
+}
+
+/** Development only: the API accepts mock_email only when its own GOOGLE_MOCK is on. */
+export async function exchangeGoogleMockIdentity(
+  email: string,
+): Promise<GoogleExchangeResult | null> {
+  return exchangeGoogleIdentity({ mock_email: email });
 }

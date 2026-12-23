@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 
 import { AliasesSection } from '@/components/aliases/aliases-section';
 import { PageHeader } from '@/components/dashboard/page-header';
+import { getSessionAccess, ownsAlias } from '@/lib/access';
 import { applyQuery, parseQuery, type AliasRow } from '@/lib/aliases-view';
 import { validity } from '@/lib/date';
 import { isDemoSource } from '@/lib/env';
@@ -24,6 +25,8 @@ export default async function DashboardPage({
   const session = await getSession();
   if (!session) redirect('/login?next=/dashboard');
 
+  const access = await getSessionAccess(session);
+  const restricted = !access.approved;
   const query = parseQuery(await searchParams);
 
   let rows: Alias[] = [];
@@ -35,19 +38,45 @@ export default async function DashboardPage({
   try {
     const repository = await getRepository(session);
     rows = await repository.list();
-    const traffic = await repository.traffic();
-    const byAlias = new Map(traffic.map((entry) => [entry.alias.toLowerCase(), entry]));
-    hits30 = traffic.reduce((sum, entry) => sum + entry.hits_30d, 0);
-    qr30 = traffic.reduce((sum, entry) => sum + entry.qr_downloads_30d, 0);
-    rows = rows.map((row) => {
-      const entry = byAlias.get(row.alias.toLowerCase());
-      return Object.assign(row, {
-        hits_7d: entry?.hits_7d ?? 0,
-        hits_30d: entry?.hits_30d ?? 0,
-        hits_total: entry?.hits_total ?? 0,
-        last_hit_day: entry?.last_hit_day ?? null,
-      }) as AliasRow;
-    });
+
+    if (restricted) {
+      // Pending accounts only see the alias, dates and status. Strip the rest
+      // before the rows reach the client payload.
+      rows = rows.map(
+        (row) =>
+          ({
+            id: row.id,
+            alias: row.alias,
+            value: '',
+            start_date: row.start_date,
+            end_date: row.end_date,
+            description: null,
+            created_by: null,
+            created_at: '',
+            updated_at: '',
+            hits_7d: 0,
+            hits_30d: 0,
+            hits_total: 0,
+            last_hit_day: null,
+            can_delete: false,
+          }) as AliasRow,
+      );
+    } else {
+      const traffic = await repository.traffic();
+      const byAlias = new Map(traffic.map((entry) => [entry.alias.toLowerCase(), entry]));
+      hits30 = traffic.reduce((sum, entry) => sum + entry.hits_30d, 0);
+      qr30 = traffic.reduce((sum, entry) => sum + entry.qr_downloads_30d, 0);
+      rows = rows.map((row) => {
+        const entry = byAlias.get(row.alias.toLowerCase());
+        return Object.assign(row, {
+          hits_7d: entry?.hits_7d ?? 0,
+          hits_30d: entry?.hits_30d ?? 0,
+          hits_total: entry?.hits_total ?? 0,
+          last_hit_day: entry?.last_hit_day ?? null,
+          can_delete: access.admin || ownsAlias(row, session),
+        }) as AliasRow;
+      });
+    }
   } catch (error) {
     if (error instanceof UnauthorizedError) {
       unauthorized = true;
@@ -58,37 +87,52 @@ export default async function DashboardPage({
 
   if (unauthorized) redirect('/login?expired=1');
 
-  const view = applyQuery(rows as AliasRow[], query);
+  const view = applyQuery(rows as AliasRow[], query, { aliasOnly: restricted });
   const live = rows.filter((row) => ['active', 'always'].includes(validity(row))).length;
   const scheduled = rows.filter((row) => validity(row) === 'scheduled').length;
   const expired = rows.filter((row) => validity(row) === 'expired').length;
 
-  const stats = [
-    { label: 'Total', value: rows.length, hint: 'in workspace' },
-    { label: 'Live', value: live, hint: 'resolving now' },
-    { label: 'Scheduled', value: scheduled, hint: 'start later' },
-    { label: 'Expired', value: expired, hint: 'retired' },
-    { label: 'Hits · 30d', value: hits30, hint: 'redirects' },
-    { label: 'QR · 30d', value: qr30, hint: 'downloads' },
-  ];
+  const stats = restricted
+    ? [
+        { label: 'Total', value: rows.length, hint: 'in workspace' },
+        { label: 'Live', value: live, hint: 'resolving now' },
+        { label: 'Scheduled', value: scheduled, hint: 'start later' },
+        { label: 'Expired', value: expired, hint: 'retired' },
+      ]
+    : [
+        { label: 'Total', value: rows.length, hint: 'in workspace' },
+        { label: 'Live', value: live, hint: 'resolving now' },
+        { label: 'Scheduled', value: scheduled, hint: 'start later' },
+        { label: 'Expired', value: expired, hint: 'retired' },
+        { label: 'Hits · 30d', value: hits30, hint: 'redirects' },
+        { label: 'QR · 30d', value: qr30, hint: 'downloads' },
+      ];
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Workspace"
         title="Short links"
-        description="Every alias on cit.to, with the dates that decide when it works and the traffic it is still pulling. Search, edit or retire a link without touching the flyer it was printed on."
+        description={
+          restricted
+            ? 'Your account is waiting for admin approval. You can see every alias, its start date, expiry date and status. The destination, traffic and actions unlock after approval.'
+            : 'Every alias on cit.to, with the dates that decide when it works and the traffic it is still pulling. Search, edit or retire a link without touching the flyer it was printed on.'
+        }
         actions={
-          <a href="/api/export/hits?days=30" className={secondaryButtonClass}>
-            <Download className="size-4" />
-            Export CSV
-          </a>
+          restricted ? undefined : (
+            <a href="/api/export/hits?days=30" className={secondaryButtonClass}>
+              <Download className="size-4" />
+              Export CSV
+            </a>
+          )
         }
       />
 
       <section
         aria-label="Link summary"
-        className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-card sm:grid-cols-3 lg:grid-cols-6"
+        className={`grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-card ${
+          restricted ? 'sm:grid-cols-4' : 'sm:grid-cols-3 lg:grid-cols-6'
+        }`}
       >
         {stats.map((stat) => (
           <div key={stat.label} className="bg-surface px-4 py-3.5">
@@ -102,6 +146,17 @@ export default async function DashboardPage({
           </div>
         ))}
       </section>
+
+      {restricted ? (
+        <p className="flex items-start gap-2 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5 text-[13px] leading-relaxed text-amber-900">
+          <Info className="mt-0.5 size-3.5 shrink-0" />
+          <span>
+            <span className="font-medium">Pending approval.</span> An admin must approve your account
+            before you can add, edit or delete links, download traffic or export CSV. You can only
+            view the link list, dates and status.
+          </span>
+        </p>
+      ) : null}
 
       {isDemoSource ? (
         <p className="flex items-start gap-2 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5 text-[13px] leading-relaxed text-amber-900">
@@ -125,7 +180,13 @@ export default async function DashboardPage({
           <p className="mt-1.5 text-[13px] leading-relaxed text-rose-800">{loadError}</p>
         </div>
       ) : (
-        <AliasesSection rows={view.rows} total={view.total} query={{ ...query, page: view.page }} />
+        <AliasesSection
+          rows={view.rows}
+          total={view.total}
+          query={{ ...query, page: view.page }}
+          canManage={!restricted}
+          restricted={restricted}
+        />
       )}
     </div>
   );

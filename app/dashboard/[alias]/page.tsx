@@ -5,6 +5,7 @@ import { ArrowLeft, Download, ExternalLink, QrCode } from 'lucide-react';
 
 import { CopyButton, StatusBadge } from '@/components/aliases/aliases-section';
 import { HitChart } from '@/components/dashboard/hit-chart';
+import { getSessionAccess } from '@/lib/access';
 import { normalizeSlug } from '@/lib/alias';
 import { formatDate } from '@/lib/date';
 import { isDemoSource } from '@/lib/env';
@@ -115,6 +116,9 @@ export default async function AliasStatsPage({
 }) {
   const session = await getSession();
   if (!session) redirect('/login?next=/dashboard');
+
+  const access = await getSessionAccess(session);
+  if (!access.approved) redirect('/dashboard');
 
   const slug = normalizeSlug((await params).alias);
 

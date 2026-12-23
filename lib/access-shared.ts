@@ -1,0 +1,67 @@
+export type AccessRole = 'admin' | 'standard' | 'pending';
+
+export type AccessUser = {
+  email: string;
+  name: string;
+  role: AccessRole;
+  created_at: string;
+  added_by: string | null;
+  approved_at: string | null;
+  approved_by: string | null;
+  last_login_at: string | null;
+};
+
+export type ActivityEntry = {
+  id: number;
+  at: string;
+  actor_email: string;
+  actor_name: string;
+  action: string;
+  target: string;
+  detail: string | null;
+};
+
+export const ROLE_LABEL: Record<AccessRole, string> = {
+  admin: 'Admin',
+  standard: 'Standard user',
+  pending: 'Pending approval',
+};
+
+export function roleLabel(role: AccessRole): string {
+  return ROLE_LABEL[role] ?? role;
+}
+
+export function isApproved(role: AccessRole): boolean {
+  return role === 'admin' || role === 'standard';
+}
+
+/**
+ * A standard user may only remove links they added. Legacy rows store a
+ * display name, newer rows store the creator's email, so match both.
+ */
+export function ownsAlias(
+  alias: { created_by?: string | null },
+  actor: { email: string; name?: string },
+): boolean {
+  const owner = (alias.created_by ?? '').trim().toLowerCase();
+  if (!owner) return false;
+  const email = actor.email.trim().toLowerCase();
+  const name = (actor.name ?? '').trim().toLowerCase();
+  return owner === email || (Boolean(name) && owner === name);
+}
+
+const ACTIVITY_LABEL: Record<string, string> = {
+  'user.login': 'Signed in',
+  'user.registered': 'New account',
+  'user.added': 'User added',
+  'user.approved': 'User approved',
+  'user.role_changed': 'Role changed',
+  'link.created': 'Link created',
+  'link.updated': 'Link updated',
+  'link.deleted': 'Link deleted',
+  'export.csv': 'CSV exported',
+};
+
+export function activityLabel(action: string): string {
+  return ACTIVITY_LABEL[action] ?? action;
+}

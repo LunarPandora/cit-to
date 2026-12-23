@@ -71,7 +71,7 @@ export interface AliasRepository {
   findByAlias(slug: string): Promise<Alias | null>;
   /** Resolves regardless of start/end dates, so misses can be told apart. */
   findAnyByAlias(slug: string): Promise<Alias | null>;
-  create(input: AliasInput): Promise<Alias>;
+  create(input: AliasInput, owner?: string): Promise<Alias>;
   update(id: number, input: AliasInput): Promise<Alias>;
   remove(id: number): Promise<void>;
   recordHit(hit: HitInput): Promise<void>;

@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   if (!session) {
     return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
   }
-  if (!session.apiToken || !session.userId) {
+  if (session.provider !== 'password' || !session.apiToken || !session.userId) {
     return NextResponse.json(
       {
         error:

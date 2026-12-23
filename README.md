@@ -18,12 +18,13 @@ The app ships with two data sources:
 
 | Route | Purpose |
 | --- | --- |
-| `/` | Public landing page with live sample short links (demo mode only). |
+| `/` | Not found. There is no public landing page; the root URL shows the animated 404 view. |
 | `/home` | Permanent redirect to `/dashboard` (legacy URL). |
 | `/login` | Sign-in with Google SSO, email + password, or the demo account. |
 | `/dashboard` | Signed-in overview: link table, 7/30-day hit totals, QR downloads, charts, search and filtering, create/edit/delete dialogs. |
 | `/dashboard/[alias]` | Per-alias detail with daily hits, channels and referrers. |
 | `/dashboard/profile` | Profile details and password change / reset request panels. |
+| `/dashboard/admin` | Admin only: user list (add user, approve, change role) and activity log. |
 | `/<alias>` | Catch-all redirect: resolves the slug, records the hit, then redirects. |
 | `/profile` | Permanent redirect to `/dashboard/profile` (legacy URL). |
 
@@ -34,9 +35,9 @@ The app ships with two data sources:
 | Framework | Next.js 15 (App Router, React Server Components, Server Actions-free REST handlers) on React 19 |
 | Language | TypeScript 5, strict mode |
 | Styling | Tailwind CSS 4 via `@tailwindcss/postcss`, design tokens declared with `@theme` in `app/globals.css` |
-| Type | Gotham Narrow (body) and Gotham Rounded (display), self-hosted from `public/fonts` with `@font-face` |
+| Type | Instrument Sans (display) and Inter (body), loaded with `next/font/google` |
 | Sessions | `jose` — encrypted JWT (`dir` + `A256GCM`) in an httpOnly cookie |
-| UI primitives | `@radix-ui/react-dialog` for modals, `lucide-react` icons, `sonner` toasts, `motion` for page transitions |
+| UI primitives | `@radix-ui/react-dialog` for modals, `lucide-react` icons, `sonner` toasts, `motion` for page and link-transition animations |
 | QR codes | `qrcode` (SVG/PNG generated server-side, branded `#800507`) |
 | Package manager | Bun (`bun.lock`) |
 | Build | `next build` with `output: 'standalone'` |
@@ -51,7 +52,6 @@ There is no database in this repository: persistence belongs to the legacy API i
 ```
 app/
   layout.tsx               root layout, metadata, toast viewport
-  page.tsx                 landing page (samples only in demo mode)
   home/page.tsx            legacy redirect to /dashboard
   login/page.tsx           provider picker + forms
   dashboard/
@@ -59,11 +59,12 @@ app/
     page.tsx               short-link table, totals, charts
     [alias]/page.tsx       per-alias traffic detail
     profile/page.tsx       profile panels
-  [...slug]/page.tsx       public redirect + hit recording
+  [...slug]/page.tsx       public redirect screen + hit recording
   api/                     REST handlers (see route table below)
   not-found.tsx, robots.ts, icon.svg, globals.css
 components/
-  landing.tsx, brand-mark.tsx
+  brand-mark.tsx
+  public/                  animated 404 and redirect views
   auth/                    login card, sign-out button
   dashboard/               shell, header, hit chart, page transition
   aliases/                 section, create/edit dialog, delete dialog
@@ -71,6 +72,8 @@ components/
   ui/modal.tsx             shared dialog wrapper
 lib/
   env.ts                   all process.env reads in one place
+  access-shared.ts         roles, labels, ownership helper (safe for client)
+  access.ts                user registry, approvals and activity log
   session-token.ts         seal/open the encrypted session JWT
   session.ts               cookie helpers (get/start/end)
   api.ts                   legacy Passport client (password grant, profile)
@@ -119,6 +122,30 @@ SHA-256 of `AUTH_SECRET`, stored in the `cit_session` cookie (httpOnly, `lax`,
 server components. `middleware.ts` only matches `/dashboard/:path*` and redirects
 to `/login?next=…`; each page re-checks the session before rendering.
 
+### Roles and approvals
+
+Every signed-in email has one cit.to role, kept in `lib/access.ts`:
+
+| Role | What it can do |
+| --- | --- |
+| `admin` | Everything below, plus `/dashboard/admin` (add users, approve users, change roles, read the activity log) and deleting any link. |
+| `standard` | Add links, edit any existing link, delete only links they added, see traffic, stats and CSV export. |
+| `pending` | Sign in and see only the link list (alias, start date, expiry date, status). Destination, traffic, QR, stats, actions and CSV export are hidden. |
+
+A Calvin Google account that is not in the registry yet becomes `pending` on its
+first sign-in. An admin approves it from `/dashboard/admin`, or adds the email
+before the first sign-in. Emails in `ADMIN_EMAILS` always have the admin role.
+
+In demo mode the registry lives in memory (seeded with `admin@calvin.ac.id`,
+`demo@calvin.ac.id` as admins, `staff@calvin.ac.id` as a standard user and
+`student@calvin.ac.id` as pending). In api mode it is stored as JSON at
+`.data/access.json` (`CIT_DATA_DIR` changes the folder). It holds users and the
+activity log only; links and traffic stay in the legacy API.
+
+Activity events (`user.login`, `user.registered`, `user.added`, `user.approved`,
+`user.role_changed`, `link.created`, `link.updated`, `link.deleted`, `export.csv`)
+are only readable by admins.
+
 ### Redirect flow
 
 1. `app/[...slug]/page.tsx` normalises the slug (decode, trim slashes, lowercase).
@@ -126,7 +153,10 @@ to `/login?next=…`; each page re-checks the session before rendering.
 3. `safeTarget()` rejects anything that is not `http:`/`https:`.
 4. `recordRedirect()` counts the hit **before** redirecting, because `redirect()`
    and `notFound()` both throw internally.
-5. Unknown or unsafe targets land on `not-found.tsx`.
+5. Known aliases render `components/public/redirect-view.tsx`, which plays a short transit
+   animation and then calls `window.location.replace(target)`. A fallback link and
+   `<noscript>` refresh cover blocked or disabled JavaScript.
+6. Unknown, expired or unsafe targets render the animated not-found view.
 
 `?src=qr` on a short link tags scans coming from a QR code as their own channel,
 and `?src=` values are tallied alongside referrers.
@@ -156,11 +186,13 @@ and `?src=` values are tallied alongside referrers.
 | `POST /api/auth/logout` | Clear the session cookie. |
 | `POST /api/auth/password/change` | Change password via the legacy API. |
 | `POST /api/auth/password/request` | Request a password reset. |
-| `GET/POST /api/urls` | List and create short links. |
-| `PATCH/DELETE /api/urls/[id]` | Update or delete one short link. |
+| `GET/POST /api/urls` | List and create short links (pending accounts get alias, dates only on GET and 403 on POST). |
+| `PATCH/DELETE /api/urls/[id]` | Update or delete one short link (delete: own links for standard users, any link for admins). |
+| `GET/POST /api/admin/users` | Admin only: list users, add a user. |
+| `PATCH /api/admin/users/[email]` | Admin only: approve a user or change their role. |
 | `GET /api/resolve?alias=…` | Resolve a slug without redirecting. |
 | `GET /api/qr/[alias]` | Branded QR code (`format=svg|png`, `size=128…1024`). |
-| `GET /api/export/hits` | CSV export of traffic rows (`days=1…365`, optional `alias`). |
+| `GET /api/export/hits` | CSV export of traffic rows (`days=1…365`, optional `alias`). Approved users only. |
 
 All handlers are `force-dynamic`; responses are private, session-scoped data.
 
@@ -177,6 +209,8 @@ app). On 2026-12-22 these cit.to-only additions were deployed there:
 | `GET /url_redirects/{alias}/traffic?days=30` | Bearer | One alias plus `days[]`, `channels[]` and `referrers[]`. |
 | `GET /traffic/days?days=30` | Bearer | Per-alias, per-day rows for charts and CSV export. |
 | `POST /hits` | Public | Records an app-side hit (`kind=qr_download`) for an existing alias. |
+| `POST /auth/google/exchange` | Public, throttled | Verifies a Google ID token and returns a Passport token for a `cit_users` row. Used by Google sign-in. |
+| `POST /cit/logout` | Bearer | Revokes the current token (accepts HR password tokens and cit.to Google tokens). |
 
 Behaviour added to the existing routes:
 - `POST /redirect` now inserts a row into `url_redirect_hits` (`outcome=ok` or `expired`).
@@ -185,7 +219,21 @@ Behaviour added to the existing routes:
 - New table `url_redirect_hits`: `alias`, `day`, `outcome` (`ok`/`expired`/`missing`),
   `kind` (`redirect`/`qr_download`), `channel`, `referrer`. Migration:
   `database/migrations/2026_12_22_100000_create_url_redirect_hits_table.php`.
+- Google sign-in tokens: new `cit_users` table (`email`, `name`) and a Passport client
+  with provider `cit_users`. `/auth/google/exchange` checks the Google ID token
+  (`aud` = `GOOGLE_CLIENT_ID`, verified email, allowed domain), creates or updates the
+  `cit_users` row, and issues a one-hour token for that client. Migration:
+  `database/migrations/2026_12_22_110000_create_cit_users_table.php`.
+- New `cit_api` guard (`provider = cit_users`). The cit.to routes (`/url_redirects*`,
+  `/traffic/days`, `/cit/logout`) accept both `hr_api` and `cit_api` tokens. A cit.to
+  Google token is rejected by HR routes and an HR token cannot pass the `cit_api`
+  provider check.
+- `UrlRedirect.created_by` / `updated_by` / `deleted_by` use the name from whichever
+  guard is signed in, so links created through Google sign-in show the Google name.
 - No HR route, controller or response shape was changed.
+- The API `.env` needs `GOOGLE_CLIENT_ID` (same value as the app) and optionally
+  `GOOGLE_ALLOWED_DOMAINS` (default `calvin.ac.id`). Without `GOOGLE_CLIENT_ID` the
+  exchange endpoint returns `503` and the app shows a sign-in error (`sso_api`).
 
 ---
 
@@ -223,6 +271,9 @@ All variables are read in `lib/env.ts`; `.env.example` documents them.
 | `API_CLIENT_ID` / `API_CLIENT_SECRET` | — | Passport client credentials (client 5 is the existing cit.to client). Required for password sign-in and all `api`-mode repository calls. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | — | Google SSO. Redirect URI: `${APP_ORIGIN}/api/auth/google/callback`. |
 | `GOOGLE_ALLOWED_DOMAINS` | `calvin.ac.id` | Comma-separated email domains allowed to sign in with Google. |
+| `GOOGLE_MOCK` | `false` | Development only. `true` shows a local mock consent page at `/mock-google` instead of Google. Ignored in production builds. In `api` mode, set `GOOGLE_MOCK=true` on the API too to allow the mock exchange. |
+| `ADMIN_EMAILS` | — | Comma-separated emails that are always cit.to admins. Use it to create the first admin in api mode. |
+| `CIT_DATA_DIR` | `.data` | Folder for the user registry and activity log in api mode (`access.json`). Must be writable and persistent. |
 
 `.env.local` is tracked in this repository because it is private. Keep the repo
 private: it contains the session secret and any API client credentials. If the
@@ -234,9 +285,10 @@ repo is ever shared or made public, rotate those values first.
 - In `api` mode the API counts redirect hits itself. The app sends QR downloads to
   `POST /hits` (`kind=qr_download`, `channel=qr`) and passes `src` and the referring
   host to `POST /redirect`.
-- Google sign-in creates a session without an API token, so `api`-mode link
-  management stays unavailable until the legacy API accepts Google identities;
-  the dashboard surfaces that as a sign-in hint rather than an error page.
+- Google sign-in exchanges the Google ID token at the API for a one-hour cit.to token
+  (same lifetime as password sign-in tokens). In `api` mode, if the exchange fails the
+  login stops with the `sso_api` error instead of opening a session without API access.
+- The API must have `GOOGLE_CLIENT_ID` set to the same Google OAuth client ID as the app.
 - The password reset route forwards the request to the legacy API; it does not
   send mail itself.
 - `next-env.d.ts` is ignored by `.gitignore`; Next regenerates it, but a fresh

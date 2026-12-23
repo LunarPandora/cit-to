@@ -1,6 +1,7 @@
 import { headers } from 'next/headers';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 
+import { RedirectView } from '@/components/public/redirect-view';
 import { normalizeSlug, resolveAlias, safeTarget } from '@/lib/alias';
 import { recordRedirect } from '@/lib/traffic';
 
@@ -39,5 +40,6 @@ export default async function AliasRedirectPage({
   if (!alias) notFound();
   if (!target) notFound();
 
-  redirect(target);
+  const host = new URL(target).host.replace(/^www\./, '');
+  return <RedirectView alias={alias.alias} target={target} host={host} />;
 }

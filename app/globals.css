@@ -1,56 +1,13 @@
 @import "tailwindcss";
 
-@font-face {
-  font-family: "Gotham Narrow";
-  src: url("/fonts/GothamNarrow-Book.otf") format("opentype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Gotham Narrow";
-  src: url("/fonts/GothamNarrow-Medium.otf") format("opentype");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Gotham Narrow";
-  src: url("/fonts/GothamNarrow-Bold.otf") format("opentype");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Gotham Rounded";
-  src: url("/fonts/GothamRnd-Book.otf") format("opentype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Gotham Rounded";
-  src: url("/fonts/GothamRnd-Medium.otf") format("opentype");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Gotham Rounded";
-  src: url("/fonts/GothamRnd-Bold.otf") format("opentype");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
+/* ---------- Type: Instrument Sans + Inter ----------
+   Loaded with next/font/google in app/layout.tsx.
+   Instrument Sans is for display headings; Inter is for body and UI text. */
 
 @theme {
-  --font-sans: "Gotham Narrow", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Gotham Rounded", "Gotham Narrow", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-instrument-sans), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 
   --color-canvas: #f6f5f2;
   --color-surface: #ffffff;

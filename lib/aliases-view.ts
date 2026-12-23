@@ -5,6 +5,7 @@ export type AliasRow = Alias & {
   hits_30d: number;
   hits_total: number;
   last_hit_day: string | null;
+  can_delete?: boolean;
 };
 
 export type SortKey = 'alias' | 'value' | 'start_date' | 'end_date' | 'hits';
@@ -50,18 +51,28 @@ function compareValues(a: AliasRow, b: AliasRow, key: SortKey): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-export function applyQuery(rows: AliasRow[], query: TableQuery) {
+export function applyQuery(
+  rows: AliasRow[],
+  query: TableQuery,
+  options: { aliasOnly?: boolean } = {},
+) {
   const needle = query.q.toLowerCase();
   const filtered = needle
     ? rows.filter(
         (row) =>
-          row.alias.toLowerCase().includes(needle) || row.value.toLowerCase().includes(needle),
+          row.alias.toLowerCase().includes(needle) ||
+          (!options.aliasOnly && row.value.toLowerCase().includes(needle)),
       )
     : rows;
 
-  const sorted = query.sort
+  // Unapproved users only see aliases and dates, so do not let them sort by
+  // hidden fields (destination or traffic).
+  const sortKey =
+    options.aliasOnly && (query.sort === 'value' || query.sort === 'hits') ? null : query.sort;
+
+  const sorted = sortKey
     ? [...filtered].sort((a, b) => {
-        const result = compareValues(a, b, query.sort as SortKey);
+        const result = compareValues(a, b, sortKey);
         return query.dir === 'asc' ? result : -result;
       })
     : filtered;

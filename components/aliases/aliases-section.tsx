@@ -147,10 +147,14 @@ export function AliasesSection({
   rows,
   total,
   query,
+  canManage,
+  restricted,
 }: {
   rows: AliasRow[];
   total: number;
   query: TableQuery;
+  canManage: boolean;
+  restricted: boolean;
 }) {
   const router = useRouter();
   const [search, setSearch] = useState(query.q);
@@ -195,7 +199,7 @@ export function AliasesSection({
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search alias or destination"
+            placeholder={restricted ? 'Search alias' : 'Search alias or destination'}
             aria-label="Search short links"
             className={cn(controlClass, 'pl-9 pr-8')}
           />
@@ -235,10 +239,12 @@ export function AliasesSection({
               </option>
             ))}
           </select>
-          <button type="button" onClick={openCreate} className={cn(primaryButtonClass, 'shrink-0 px-3.5')}>
-            <Plus className="size-4" />
-            New link
-          </button>
+          {canManage ? (
+            <button type="button" onClick={openCreate} className={cn(primaryButtonClass, 'shrink-0 px-3.5')}>
+              <Plus className="size-4" />
+              New link
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -252,7 +258,9 @@ export function AliasesSection({
             <p className="mt-1.5 max-w-sm text-[13px] leading-relaxed text-ink-soft">
               {query.q
                 ? `Nothing matches “${query.q}”. Try a shorter word, or clear the search.`
-                : 'Create your first short link and it will show up here.'}
+                : canManage
+                  ? 'Create your first short link and it will show up here.'
+                  : 'There are no short links yet.'}
             </p>
             {query.q ? (
               <button
@@ -262,45 +270,49 @@ export function AliasesSection({
               >
                 Clear search
               </button>
-            ) : (
+            ) : canManage ? (
               <button type="button" onClick={openCreate} className={cn(primaryButtonClass, 'mt-4')}>
                 <Plus className="size-4" />
                 New link
               </button>
-            )}
+            ) : null}
           </div>
         ) : (
           <>
             <div className="hidden md:block">
               <table className="w-full min-w-[720px] table-fixed text-left">
                 <colgroup>
-                  <col className="w-[24%]" />
-                  <col />
-                  <col className="w-[96px]" />
-                  <col className="w-[96px]" />
-                  <col className="w-[80px]" />
-                  <col className="w-[92px]" />
-                  <col className="w-[112px]" />
+                  <col className={restricted ? 'w-[32%]' : 'w-[24%]'} />
+                  {restricted ? null : <col />}
+                  <col className="w-[104px]" />
+                  <col className="w-[104px]" />
+                  {restricted ? null : <col className="w-[80px]" />}
+                  <col className="w-[104px]" />
+                  {restricted ? null : <col className="w-[112px]" />}
                 </colgroup>
                 <thead className="border-b border-line bg-canvas/60">
                   <tr className={metaLabelClass}>
                     <th className="px-4 py-2.5 font-semibold">
                       <SortHeader column="alias" label="Short URL" query={query} />
                     </th>
-                    <th className="px-4 py-2.5 font-semibold">
-                      <SortHeader column="value" label="Destination" query={query} />
-                    </th>
+                    {restricted ? null : (
+                      <th className="px-4 py-2.5 font-semibold">
+                        <SortHeader column="value" label="Destination" query={query} />
+                      </th>
+                    )}
                     <th className="px-4 py-2.5 font-semibold">
                       <SortHeader column="start_date" label="Starts" query={query} />
                     </th>
                     <th className="px-4 py-2.5 font-semibold">
                       <SortHeader column="end_date" label="Expires" query={query} />
                     </th>
-                    <th className="px-4 py-2.5 text-right font-semibold">
-                      <SortHeader column="hits" label="Hits 30d" query={query} align="right" />
-                    </th>
+                    {restricted ? null : (
+                      <th className="px-4 py-2.5 text-right font-semibold">
+                        <SortHeader column="hits" label="Hits 30d" query={query} align="right" />
+                      </th>
+                    )}
                     <th className="px-4 py-2.5 font-semibold">Status</th>
-                    <th className="px-3 py-2.5" />
+                    {restricted ? null : <th className="px-3 py-2.5" />}
                   </tr>
                 </thead>
                 <tbody>
@@ -325,19 +337,21 @@ export function AliasesSection({
                           </span>
                         </a>
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex min-w-0 items-center gap-0.5">
-                          <span
-                            className="truncate text-[13px] text-ink-soft"
-                            title={row.value}
-                          >
-                            {row.value}
-                          </span>
-                          <span className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                            <CopyButton value={row.value} />
-                          </span>
-                        </div>
-                      </td>
+                      {restricted ? null : (
+                        <td className="px-4 py-3">
+                          <div className="flex min-w-0 items-center gap-0.5">
+                            <span
+                              className="truncate text-[13px] text-ink-soft"
+                              title={row.value}
+                            >
+                              {row.value}
+                            </span>
+                            <span className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                              <CopyButton value={row.value} />
+                            </span>
+                          </div>
+                        </td>
+                      )}
                       <td className="tnum whitespace-nowrap px-4 py-3 text-[12.5px] text-ink-soft">
                         {row.start_date ? (
                           formatDate(row.start_date)
@@ -352,46 +366,52 @@ export function AliasesSection({
                           <span className="text-ink-soft/35">—</span>
                         )}
                       </td>
-                      <td className="tnum whitespace-nowrap px-4 py-3 text-right text-[13px] text-ink">
-                        {row.hits_30d > 0 ? (
-                          row.hits_30d.toLocaleString('en-GB')
-                        ) : (
-                          <span className="text-ink-soft/35">—</span>
-                        )}
-                      </td>
+                      {restricted ? null : (
+                        <td className="tnum whitespace-nowrap px-4 py-3 text-right text-[13px] text-ink">
+                          {row.hits_30d > 0 ? (
+                            row.hits_30d.toLocaleString('en-GB')
+                          ) : (
+                            <span className="text-ink-soft/35">—</span>
+                          )}
+                        </td>
+                      )}
                       <td className="whitespace-nowrap px-4 py-3">
                         <StatusBadge alias={row} />
                       </td>
-                      <td className="px-3 py-3">
-                        <div className="flex items-center justify-end gap-0.5 opacity-60 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                          <Link
-                            href={`/dashboard/${encodeURIComponent(row.alias)}`}
-                            aria-label={`Statistics for ${row.alias}`}
-                            title="Statistics"
-                            className={ghostButtonClass}
-                          >
-                            <BarChart3 className="size-3.5" />
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => openEdit(row)}
-                            aria-label={`Edit ${row.alias}`}
-                            title="Edit"
-                            className={ghostButtonClass}
-                          >
-                            <Pencil className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleting(row)}
-                            aria-label={`Delete ${row.alias}`}
-                            title="Delete"
-                            className={cn(ghostButtonClass, 'hover:bg-rose-50 hover:text-rose-600')}
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
-                        </div>
-                      </td>
+                      {canManage ? (
+                        <td className="px-3 py-3">
+                          <div className="flex items-center justify-end gap-0.5 opacity-60 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                            <Link
+                              href={`/dashboard/${encodeURIComponent(row.alias)}`}
+                              aria-label={`Statistics for ${row.alias}`}
+                              title="Statistics"
+                              className={ghostButtonClass}
+                            >
+                              <BarChart3 className="size-3.5" />
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => openEdit(row)}
+                              aria-label={`Edit ${row.alias}`}
+                              title="Edit"
+                              className={ghostButtonClass}
+                            >
+                              <Pencil className="size-3.5" />
+                            </button>
+                            {row.can_delete !== false ? (
+                              <button
+                                type="button"
+                                onClick={() => setDeleting(row)}
+                                aria-label={`Delete ${row.alias}`}
+                                title="Delete"
+                                className={cn(ghostButtonClass, 'hover:bg-rose-50 hover:text-rose-600')}
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            ) : null}
+                          </div>
+                        </td>
+                      ) : null}
                     </motion.tr>
                   ))}
                 </tbody>
@@ -413,9 +433,11 @@ export function AliasesSection({
                         <span className="text-ink-soft/60">cit.to/</span>
                         <span className="font-medium text-ink">{row.alias}</span>
                       </p>
-                      <p className="mt-1.5 line-clamp-2 break-all text-[12.5px] leading-relaxed text-ink-soft">
-                        {row.value}
-                      </p>
+                      {restricted ? null : (
+                        <p className="mt-1.5 line-clamp-2 break-all text-[12.5px] leading-relaxed text-ink-soft">
+                          {row.value}
+                        </p>
+                      )}
                     </div>
                     <StatusBadge alias={row} />
                   </div>
@@ -424,29 +446,35 @@ export function AliasesSection({
                       <p className="tnum text-[12px] text-ink-soft/80">
                         {formatDate(row.start_date)} → {formatDate(row.end_date)}
                       </p>
-                      <p className="tnum mt-0.5 text-[12px] text-ink-soft/80">
-                        {row.hits_30d.toLocaleString('en-GB')} hits · 30d
-                      </p>
+                      {restricted ? null : (
+                        <p className="tnum mt-0.5 text-[12px] text-ink-soft/80">
+                          {row.hits_30d.toLocaleString('en-GB')} hits · 30d
+                        </p>
+                      )}
                     </div>
-                    <div className="flex items-center gap-0.5">
-                      <CopyButton value={row.value} />
-                      <button
-                        type="button"
-                        onClick={() => openEdit(row)}
-                        aria-label={`Edit ${row.alias}`}
-                        className={ghostButtonClass}
-                      >
-                        <Pencil className="size-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleting(row)}
-                        aria-label={`Delete ${row.alias}`}
-                        className={cn(ghostButtonClass, 'hover:bg-rose-50 hover:text-rose-600')}
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
-                    </div>
+                    {canManage ? (
+                      <div className="flex items-center gap-0.5">
+                        <CopyButton value={row.value} />
+                        <button
+                          type="button"
+                          onClick={() => openEdit(row)}
+                          aria-label={`Edit ${row.alias}`}
+                          className={ghostButtonClass}
+                        >
+                          <Pencil className="size-3.5" />
+                        </button>
+                        {row.can_delete !== false ? (
+                          <button
+                            type="button"
+                            onClick={() => setDeleting(row)}
+                            aria-label={`Delete ${row.alias}`}
+                            className={cn(ghostButtonClass, 'hover:bg-rose-50 hover:text-rose-600')}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </div>
                 </motion.div>
               ))}

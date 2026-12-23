@@ -19,6 +19,18 @@ export const GOOGLE_ALLOWED_DOMAINS = (
   .map((domain) => domain.trim().toLowerCase())
   .filter(Boolean);
 
+// Local mock Google flow for trying SSO without OAuth credentials.
+// Never active in production builds.
+export const googleMock =
+  read(process.env.GOOGLE_MOCK) === 'true' && process.env.NODE_ENV !== 'production';
+
+// Comma-separated emails that always have the cit.to Admin role.
+// Use this to bootstrap the first admin in api mode.
+export const ADMIN_EMAILS = read(process.env.ADMIN_EMAILS)
+  .split(',')
+  .map((email) => email.trim().toLowerCase())
+  .filter(Boolean);
+
 export const AUTH_SECRET =
   read(process.env.AUTH_SECRET) || 'cit-to-development-secret-do-not-use-in-production';
 
@@ -33,4 +45,4 @@ export const AUTH_PROVIDERS = configuredProviders.length
 
 export const providerEnabled = (provider: string) => AUTH_PROVIDERS.includes(provider);
 
-export const googleSsoConfigured = Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET);
+export const googleSsoConfigured = Boolean((GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) || googleMock);

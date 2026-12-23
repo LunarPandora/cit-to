@@ -126,7 +126,7 @@ export function httpRepository(token: string): AliasRepository {
       return normalizeRow(body as Record<string, unknown>);
     },
 
-    async create(input: AliasInput) {
+    async create(input: AliasInput, _owner?: string) {
       const response = await call('/url_redirects', {
         method: 'POST',
         body: JSON.stringify(input),
