@@ -41,6 +41,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       user={{
         name: session.name,
         email: session.email,
+        picture: access.user.picture ?? session.picture ?? null,
         role: session.role,
         provider: session.provider,
       }}

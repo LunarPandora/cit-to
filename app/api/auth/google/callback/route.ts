@@ -28,6 +28,7 @@ type GoogleIdentity = {
   sub: string;
   email: string;
   name: string;
+  picture: string;
   verified: boolean;
   hostedDomain: string;
 };
@@ -78,6 +79,7 @@ export async function GET(request: Request) {
       sub: `mock-${email}`,
       email,
       name: displayName(email),
+      picture: '',
       verified: true,
       hostedDomain: '',
     };
@@ -118,6 +120,7 @@ export async function GET(request: Request) {
         sub: String(payload.sub ?? email),
         email,
         name: typeof payload.name === 'string' ? payload.name : email,
+        picture: typeof payload.picture === 'string' ? payload.picture : '',
         verified: payload.email_verified !== false,
         hostedDomain: typeof payload.hd === 'string' ? payload.hd.toLowerCase() : '',
       };
@@ -162,6 +165,7 @@ export async function GET(request: Request) {
       sub: identity.sub,
       email,
       name: profile?.name || identity.name || email,
+      picture: identity.picture || undefined,
       provider: 'google' as const,
       role: profile?.access_role ?? undefined,
       userId: profile?.id,

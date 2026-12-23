@@ -3,6 +3,8 @@ export type AccessRole = 'admin' | 'standard' | 'pending' | 'denied';
 export type AccessUser = {
   email: string;
   name: string;
+  /** Google profile photo URL, or null when Google did not share one. */
+  picture: string | null;
   role: AccessRole;
   created_at: string;
   added_by: string | null;
@@ -27,6 +29,22 @@ export const ROLE_LABEL: Record<AccessRole, string> = {
   pending: 'Pending approval',
   denied: 'Denied',
 };
+
+/** Only https Google profile photo URLs are kept. Anything else becomes null. */
+export function sanitizePicture(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  if (!text || text.length > 500) return null;
+  try {
+    const url = new URL(text);
+    if (url.protocol !== 'https:') return null;
+    const host = url.hostname.toLowerCase();
+    if (host !== 'googleusercontent.com' && !host.endsWith('.googleusercontent.com')) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
 
 export function roleLabel(role: AccessRole): string {
   return ROLE_LABEL[role] ?? role;

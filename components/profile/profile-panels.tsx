@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { CheckCircle2, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { cn } from '@/lib/cn';
 import {
   cardClass,
@@ -34,6 +35,7 @@ function Row({ label, value }: { label: string; value: string }) {
 export function ProfilePanels({
   name,
   email,
+  picture,
   role,
   accessLabel,
   provider,
@@ -41,6 +43,7 @@ export function ProfilePanels({
 }: {
   name: string;
   email: string;
+  picture?: string | null;
   role: string | null;
   accessLabel: string;
   provider: string;
@@ -95,9 +98,17 @@ export function ProfilePanels({
           Read-only details from your account.
         </p>
 
+        <div className="mt-4 flex items-center gap-3 rounded-xl border border-line/70 bg-canvas/50 p-3">
+          <UserAvatar name={name} email={email} picture={picture} className="size-12 text-[14px]" />
+          <div className="min-w-0">
+            <p className="truncate font-display text-[15px] font-bold tracking-[-0.01em] text-ink">
+              {name}
+            </p>
+            <p className="truncate text-[12.5px] text-ink-soft">{email}</p>
+          </div>
+        </div>
+
         <dl className="mt-3">
-          <Row label="Name" value={name} />
-          <Row label="Email" value={email} />
           <Row label="Access role" value={role ?? 'Not reported by the API'} />
           <Row label="cit.to access" value={accessLabel} />
           <Row label="Sign-in method" value={PROVIDER_LABEL[provider] ?? provider} />

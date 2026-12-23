@@ -11,6 +11,8 @@ export type SessionUser = {
   sub: string;
   email: string;
   name: string;
+  /** Google profile photo URL, when Google shares one. */
+  picture?: string;
   provider: AuthProvider;
   role?: string;
   userId?: number;
@@ -32,6 +34,7 @@ export async function sealSession(user: SessionUser): Promise<string> {
   return new EncryptJWT({
     email: user.email,
     name: user.name,
+    picture: user.picture ?? null,
     provider: user.provider,
     role: user.role ?? null,
     userId: user.userId ?? null,
@@ -53,6 +56,7 @@ export async function openSession(token: string): Promise<SessionUser | null> {
       sub: payload.sub ?? '',
       email: typeof payload.email === 'string' ? payload.email : '',
       name: typeof payload.name === 'string' ? payload.name : '',
+      picture: typeof payload.picture === 'string' ? payload.picture : undefined,
       provider,
       role: typeof payload.role === 'string' ? payload.role : undefined,
       userId: typeof payload.userId === 'number' ? payload.userId : undefined,

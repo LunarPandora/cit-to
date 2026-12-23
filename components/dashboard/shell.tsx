@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 
 import { BrandMark } from '@/components/brand-mark';
 import { SignOutButton } from '@/components/auth/sign-out-button';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { roleLabel, type AccessRole } from '@/lib/access-shared';
 import { cn } from '@/lib/cn';
 import { metaLabelClass } from '@/lib/styles';
@@ -17,12 +18,6 @@ const NAV = [
 ];
 
 const ADMIN_NAV = { href: '/dashboard/admin', label: 'Admin', icon: ShieldCheck };
-
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return '?';
-  return (parts[0][0] + (parts[1]?.[0] ?? '')).toUpperCase();
-}
 
 const PROVIDER_LABEL: Record<string, string> = {
   google: 'Google SSO',
@@ -36,7 +31,7 @@ export function DashboardShell({
   accessRole,
 }: {
   children: React.ReactNode;
-  user: { name: string; email: string; role?: string; provider: string };
+  user: { name: string; email: string; picture?: string | null; role?: string; provider: string };
   accessRole: AccessRole;
 }) {
   const pathname = usePathname();
@@ -80,9 +75,12 @@ export function DashboardShell({
 
         <div className="border-t border-line p-3">
           <div className="flex items-center gap-2.5 rounded-xl px-1 py-1.5">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-[11px] font-medium text-white">
-              {initials(user.name)}
-            </span>
+            <UserAvatar
+              name={user.name}
+              email={user.email}
+              picture={user.picture ?? null}
+              className="size-8"
+            />
             <div className="min-w-0">
               <p className="truncate text-[13px] font-medium leading-tight text-ink">
                 {user.name}

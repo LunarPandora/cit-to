@@ -140,7 +140,11 @@ In demo mode the registry lives in memory (seeded with `admin@calvin.ac.id`,
 `demo@calvin.ac.id` as admins, `staff@calvin.ac.id` as a standard user and
 `student@calvin.ac.id` as pending). In api mode it is stored as JSON at
 `.data/access.json` (`CIT_DATA_DIR` changes the folder). It holds users and the
-activity log only; links and traffic stay in the legacy API.
+activity log only; links and traffic stay in the legacy API. Each user record
+also keeps the Google profile photo URL (`picture`) from the Google ID token
+when Google shares one. The admin user list, sidebar and profile page show it,
+with initials as the fallback. Existing users get a photo on their next Google
+sign-in.
 
 Activity events (`user.login`, `user.registered`, `user.added`, `user.approved`,
 `user.role_changed`, `link.created`, `link.updated`, `link.deleted`, `export.csv`)

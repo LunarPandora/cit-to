@@ -7,6 +7,7 @@ import {
   isApproved,
   ownsAlias,
   roleLabel,
+  sanitizePicture,
   type AccessRole,
   type AccessUser,
   type ActivityEntry,
@@ -63,6 +64,7 @@ function normalizeUser(raw: Partial<AccessUser>): AccessUser {
   return {
     email: normalizeEmail(String(raw.email ?? '')),
     name: String(raw.name ?? ''),
+    picture: sanitizePicture(raw.picture),
     role: normalizeRole(raw.role),
     created_at: typeof raw.created_at === 'string' ? raw.created_at : nowIso(),
     added_by: typeof raw.added_by === 'string' ? raw.added_by : null,
@@ -77,6 +79,7 @@ function seedData(): AccessData {
   const user = (email: string, name: string, role: AccessRole): AccessUser => ({
     email,
     name,
+    picture: null,
     role,
     created_at: at,
     added_by: role === 'pending' ? null : 'system',
@@ -223,6 +226,7 @@ export async function getSessionAccess(session: SessionUser): Promise<SessionAcc
     const record: AccessUser = {
       email,
       name: session.name?.trim() || displayNameFor(email),
+      picture: sanitizePicture(session.picture),
       role: 'pending',
       created_at: nowIso(),
       added_by: null,
@@ -246,10 +250,11 @@ export async function getSessionAccess(session: SessionUser): Promise<SessionAcc
 
 /** Records a successful sign-in and creates the pending account on first login. */
 export async function registerLogin(
-  session: Pick<SessionUser, 'email' | 'name' | 'provider'>,
+  session: Pick<SessionUser, 'email' | 'name' | 'provider' | 'picture'>,
 ): Promise<SessionAccess> {
   const email = normalizeEmail(session.email);
   if (!email) throw new AccessError('Your session has no email address.', 400);
+  const picture = sanitizePicture(session.picture);
 
   const user = await mutate((data) => {
     let record = data.users.find((item) => item.email === email);
@@ -257,6 +262,7 @@ export async function registerLogin(
       record = {
         email,
         name: session.name?.trim() || displayNameFor(email),
+        picture,
         role: 'pending',
         created_at: nowIso(),
         added_by: null,
@@ -272,6 +278,8 @@ export async function registerLogin(
         target: email,
         detail: 'First sign-in, waiting for admin approval',
       });
+    } else if (picture && record.picture !== picture) {
+      record.picture = picture;
     }
     record.last_login_at = nowIso();
     pushActivity(data, {
@@ -352,6 +360,7 @@ export async function addUser(
     const record: AccessUser = {
       email,
       name,
+      picture: null,
       role,
       created_at: nowIso(),
       added_by: actorEmail,

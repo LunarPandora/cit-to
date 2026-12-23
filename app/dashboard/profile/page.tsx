@@ -29,6 +29,7 @@ export default async function ProfilePage() {
       <ProfilePanels
         name={session.name}
         email={session.email}
+        picture={access.user.picture ?? session.picture ?? null}
         role={session.role ?? null}
         accessLabel={roleLabel(access.role)}
         provider={session.provider}

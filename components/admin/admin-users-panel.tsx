@@ -6,6 +6,7 @@ import { Plus, Search, SearchX, UserCheck, UserX, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Modal } from '@/components/ui/modal';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { roleLabel, type AccessRole, type AccessUser } from '@/lib/access-shared';
 import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/date';
@@ -271,14 +272,19 @@ export function AdminUsersPanel({
                           key={user.email}
                           className="border-b border-line/70 last:border-0 hover:bg-brand-50/25"
                         >
-                          <td className="max-w-[16rem] px-4 py-3 sm:px-5">
-                            <p className="truncate text-[13.5px] font-medium text-ink">
-                              {user.name || user.email}
-                              {isSelf ? (
-                                <span className="ml-1.5 text-[11.5px] text-ink-soft">(you)</span>
-                              ) : null}
-                            </p>
-                            <p className="truncate text-[12px] text-ink-soft">{user.email}</p>
+                          <td className="max-w-[18rem] px-4 py-3 sm:px-5">
+                            <div className="flex items-center gap-2.5">
+                              <UserAvatar name={user.name} email={user.email} picture={user.picture} />
+                              <div className="min-w-0">
+                                <p className="truncate text-[13.5px] font-medium text-ink">
+                                  {user.name || user.email}
+                                  {isSelf ? (
+                                    <span className="ml-1.5 text-[11.5px] text-ink-soft">(you)</span>
+                                  ) : null}
+                                </p>
+                                <p className="truncate text-[12px] text-ink-soft">{user.email}</p>
+                              </div>
+                            </div>
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex flex-wrap items-center gap-2">
@@ -370,14 +376,22 @@ export function AdminUsersPanel({
                   return (
                     <div key={user.email} className="p-3.5">
                       <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="truncate text-[13.5px] font-medium text-ink">
-                            {user.name || user.email}
-                            {isSelf ? (
-                              <span className="ml-1.5 text-[11.5px] text-ink-soft">(you)</span>
-                            ) : null}
-                          </p>
-                          <p className="truncate text-[12px] text-ink-soft">{user.email}</p>
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <UserAvatar
+                            name={user.name}
+                            email={user.email}
+                            picture={user.picture}
+                            className="size-9"
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate text-[13.5px] font-medium text-ink">
+                              {user.name || user.email}
+                              {isSelf ? (
+                                <span className="ml-1.5 text-[11.5px] text-ink-soft">(you)</span>
+                              ) : null}
+                            </p>
+                            <p className="truncate text-[12px] text-ink-soft">{user.email}</p>
+                          </div>
                         </div>
                         <span
                           className={cn(
