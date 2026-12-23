@@ -11,6 +11,7 @@ import {
   type AliasTrafficDetail,
   type HitTally,
   type TrafficDay,
+  type TrafficOverview,
 } from './types';
 
 type Store = {
@@ -272,6 +273,18 @@ export function memoryRepository(): AliasRepository {
       };
 
       return detail;
+    },
+
+    async trafficOverview(days = 30) {
+      const window = new Set(daysBack(days));
+      const recent = store().traffic.filter((tally) => window.has(tally.day));
+      const overview: TrafficOverview = {
+        devices: breakdown(recent, 'devices'),
+        systems: breakdown(recent, 'systems'),
+        browsers: breakdown(recent, 'browsers'),
+        countries: breakdown(recent, 'countries'),
+      };
+      return overview;
     },
 
     async trafficDays(days = 30) {

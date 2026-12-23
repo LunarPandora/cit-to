@@ -8,6 +8,7 @@ import {
   type AliasRepository,
   type AliasTraffic,
   type AliasTrafficDetail,
+  type TrafficOverview,
 } from './types';
 
 function normalizeTraffic(row: Record<string, unknown>): AliasTraffic {
@@ -219,6 +220,25 @@ export function httpRepository(token: string): AliasRepository {
         throw new AliasError(messageFrom(body, 'Could not load traffic.'), response.status);
       }
       return normalizeTrafficDetail(body as Record<string, unknown>);
+    },
+
+    async trafficOverview(days = 30) {
+      const response = await call(`/url_redirects/traffic/overview?days=${days}`);
+      const body = await readJson(response);
+      if (!response.ok || !body || typeof body !== 'object') {
+        throw new AliasError(
+          messageFrom(body, 'Could not load traffic overview.'),
+          response.status,
+        );
+      }
+      const row = body as Record<string, unknown>;
+      const overview: TrafficOverview = {
+        devices: normalizeBreakdown(row.devices),
+        systems: normalizeBreakdown(row.systems),
+        browsers: normalizeBreakdown(row.browsers),
+        countries: normalizeBreakdown(row.countries),
+      };
+      return overview;
     },
 
     async trafficDays(days = 30) {

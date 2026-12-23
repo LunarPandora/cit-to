@@ -4,14 +4,20 @@ import { redirect } from 'next/navigation';
 
 import { AliasesSection } from '@/components/aliases/aliases-section';
 import { PageHeader } from '@/components/dashboard/page-header';
+import { Breakdown } from '@/components/dashboard/traffic-breakdown';
 import { getSessionAccess, ownsAlias } from '@/lib/access';
 import { applyQuery, parseQuery, type AliasRow } from '@/lib/aliases-view';
 import { validity } from '@/lib/date';
 import { isDemoSource } from '@/lib/env';
 import { getRepository } from '@/lib/repo';
-import { UnauthorizedError, type Alias } from '@/lib/repo/types';
+import {
+  UnauthorizedError,
+  type Alias,
+  type TrafficOverview,
+} from '@/lib/repo/types';
 import { getSession } from '@/lib/session';
-import { metaLabelClass, secondaryButtonClass } from '@/lib/styles';
+import { BROWSER_LABEL, DEVICE_LABEL, countryLabel, labelFor } from '@/lib/traffic-labels';
+import { eyebrowClass, metaLabelClass, secondaryButtonClass } from '@/lib/styles';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,6 +38,7 @@ export default async function DashboardPage({
   let rows: Alias[] = [];
   let hits30 = 0;
   let qr30 = 0;
+  let overview: TrafficOverview | null = null;
   let loadError: string | null = null;
   let unauthorized = false;
 
@@ -66,6 +73,7 @@ export default async function DashboardPage({
       const byAlias = new Map(traffic.map((entry) => [entry.alias.toLowerCase(), entry]));
       hits30 = traffic.reduce((sum, entry) => sum + entry.hits_30d, 0);
       qr30 = traffic.reduce((sum, entry) => sum + entry.qr_downloads_30d, 0);
+      overview = await repository.trafficOverview(30).catch(() => null);
       rows = rows.map((row) => {
         const entry = byAlias.get(row.alias.toLowerCase());
         return Object.assign(row, {
@@ -127,6 +135,40 @@ export default async function DashboardPage({
           )
         }
       />
+
+      {!restricted && overview ? (
+        <section aria-label="Traffic overview" className="space-y-3">
+          <div>
+            <p className={eyebrowClass}>Traffic overview</p>
+            <h2 className="mt-1 font-display text-[18px] font-bold tracking-[-0.01em] text-ink">
+              All links · last 30 days
+            </h2>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Breakdown
+              title="Device type"
+              hint="From the browser user agent. Only the device type is stored, not the full agent."
+              rows={overview.devices}
+              formatName={(name) => labelFor(DEVICE_LABEL, name)}
+              empty="No device data yet."
+            />
+            <Breakdown
+              title="Browser"
+              hint="The browser or in-app viewer that opened the link."
+              rows={overview.browsers}
+              formatName={(name) => labelFor(BROWSER_LABEL, name)}
+              empty="No browser data yet."
+            />
+            <Breakdown
+              title="Country"
+              hint="From the visitor IP country lookup. Only the country code is stored, not the IP address."
+              rows={overview.countries}
+              formatName={countryLabel}
+              empty="No country data yet."
+            />
+          </div>
+        </section>
+      ) : null}
 
       <section
         aria-label="Link summary"
