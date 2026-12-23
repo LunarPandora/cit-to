@@ -2,10 +2,17 @@ import { getSessionAccess, logActivity } from '@/lib/access';
 import { normalizeSlug } from '@/lib/alias';
 import { dayKey, resolveRange, shiftDay } from '@/lib/date';
 import { getRepository } from '@/lib/repo';
-import type { Breakdown } from '@/lib/repo/types';
+import { AliasError, UnauthorizedError, type Breakdown, type TrafficExportRow } from '@/lib/repo/types';
 import { getSession } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
+
+function textResponse(message: string, status: number): Response {
+  return new Response(message, {
+    status,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
+}
 
 function cell(value: string | number): string {
   const text = String(value);
@@ -48,7 +55,19 @@ export async function GET(request: Request) {
     range = resolveRange(fromRaw, toRaw);
   }
 
-  let rows = await (await getRepository(session)).trafficExport(range).catch(() => []);
+  let rows: TrafficExportRow[];
+  try {
+    rows = await (await getRepository(session)).trafficExport(range);
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      return textResponse(error.message, 401);
+    }
+    if (error instanceof AliasError) {
+      return textResponse(`Export failed: ${error.message}`, error.status);
+    }
+    console.error('[cit.to] export failed', error);
+    return textResponse('Export failed: the traffic service is not available. Try again in a moment.', 502);
+  }
   if (only) rows = rows.filter((row) => row.alias.toLowerCase() === only);
 
   await logActivity(session, 'export.csv', only || 'all links', `${range.from} → ${range.to}`);
