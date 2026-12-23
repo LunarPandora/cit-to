@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
+import { DestinationPreview } from '@/components/ui/link-preview';
 import { Modal } from '@/components/ui/modal';
 import type { Alias } from '@/lib/repo/types';
 import {
@@ -147,6 +148,7 @@ export function AliasFormDialog({
             className={controlClass}
             required
           />
+          <DestinationPreview value={form.value} />
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">

@@ -135,7 +135,10 @@ export default async function DashboardPage({
         }
         actions={
           restricted ? undefined : (
-            <a href="/api/export/hits?days=30" className={secondaryButtonClass}>
+            <a
+              href={`/api/export/hits?from=${range.from}&to=${range.to}`}
+              className={secondaryButtonClass}
+            >
               <Download className="size-4" />
               Export CSV
             </a>
@@ -155,6 +158,7 @@ export default async function DashboardPage({
 
             <form method="get" action="/dashboard" className="flex flex-wrap items-end gap-2">
               {query.q ? <input type="hidden" name="q" value={query.q} /> : null}
+              {query.status ? <input type="hidden" name="status" value={query.status} /> : null}
               {query.sort ? (
                 <>
                   <input type="hidden" name="sort" value={query.sort} />
@@ -187,9 +191,10 @@ export default async function DashboardPage({
               </button>
               <Link
                 href={
-                  query.q || query.sort || query.per !== 25
+                  query.q || query.status || query.sort || query.per !== 25
                     ? `/dashboard?${new URLSearchParams({
                         ...(query.q ? { q: query.q } : {}),
+                        ...(query.status ? { status: query.status } : {}),
                         ...(query.sort ? { sort: query.sort, dir: query.dir } : {}),
                         ...(query.per !== 25 ? { per: String(query.per) } : {}),
                       }).toString()}`
@@ -201,7 +206,16 @@ export default async function DashboardPage({
               </Link>
             </form>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Breakdown
+              title="Top links"
+              hint="Links with the most redirects in this range."
+              rows={overview.top}
+              formatName={(name) => `cit.to/${name}`}
+              hrefFor={(name) => `/dashboard/stats?alias=${encodeURIComponent(name)}`}
+              empty="No link traffic yet."
+              limit={5}
+            />
             <Breakdown
               title="Device type"
               hint="From the browser user agent. Only the device type is stored, not the full agent."

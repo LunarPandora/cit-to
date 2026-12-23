@@ -11,6 +11,7 @@ import {
   type AliasTrafficDetail,
   type HitTally,
   type TrafficDay,
+  type TrafficExportRow,
   type TrafficOverview,
 } from './types';
 
@@ -288,14 +289,28 @@ export function memoryRepository(): AliasRepository {
     },
 
     async trafficOverview(range) {
+      const state = store();
       const window = new Set(range ? rangeDays(range.from, range.to) : daysBack(30));
-      const recent = store().traffic.filter((tally) => window.has(tally.day));
+      const recent = state.traffic.filter((tally) => window.has(tally.day));
       let hits = 0;
       let qrDownloads = 0;
       for (const tally of recent) {
         hits += tally.hits;
         qrDownloads += tally.qr_downloads;
       }
+
+      const canonical = new Map(state.rows.map((row) => [row.alias.toLowerCase(), row.alias]));
+      const byAlias = new Map<string, { name: string; hits: number }>();
+      for (const tally of recent) {
+        if (tally.hits <= 0) continue;
+        const key = tally.alias.toLowerCase();
+        if (!canonical.has(key)) continue;
+        const entry = byAlias.get(key) ?? { name: canonical.get(key) ?? tally.alias, hits: 0 };
+        entry.hits += tally.hits;
+        byAlias.set(key, entry);
+      }
+      const top = [...byAlias.values()].sort((a, b) => b.hits - a.hits).slice(0, 5);
+
       const overview: TrafficOverview = {
         hits,
         qr_downloads: qrDownloads,
@@ -303,8 +318,44 @@ export function memoryRepository(): AliasRepository {
         systems: breakdown(recent, 'systems'),
         browsers: breakdown(recent, 'browsers'),
         countries: breakdown(recent, 'countries'),
+        top,
       };
       return overview;
+    },
+
+    async trafficExport(range) {
+      const state = store();
+      const window = new Set(rangeDays(range.from, range.to));
+      const canonical = new Map(state.rows.map((row) => [row.alias.toLowerCase(), row.alias]));
+      const grouped = new Map<string, HitTally[]>();
+      for (const tally of state.traffic) {
+        if (!window.has(tally.day)) continue;
+        if (tally.hits + tally.expired + tally.missing + tally.qr_downloads === 0) continue;
+        const key = tally.alias.toLowerCase();
+        const list = grouped.get(key) ?? [];
+        list.push(tally);
+        grouped.set(key, list);
+      }
+
+      const rows: TrafficExportRow[] = [...grouped.entries()].map(([key, tallies]) => {
+        const totals = tallies.reduce(
+          (acc, tally) => ({
+            hits: acc.hits + tally.hits,
+            expired: acc.expired + tally.expired,
+            missing: acc.missing + tally.missing,
+            qr_downloads: acc.qr_downloads + tally.qr_downloads,
+          }),
+          { hits: 0, expired: 0, missing: 0, qr_downloads: 0 },
+        );
+        return {
+          alias: canonical.get(key) ?? tallies[0]?.alias ?? key,
+          ...totals,
+          channels: breakdown(tallies, 'channels'),
+          countries: breakdown(tallies, 'countries'),
+        };
+      });
+
+      return rows.sort((a, b) => a.alias.localeCompare(b.alias));
     },
 
     async trafficDays(days = 30) {

@@ -84,6 +84,19 @@ export type TrafficOverview = {
   systems: Breakdown;
   browsers: Breakdown;
   countries: Breakdown;
+  /** Top links by redirect hits in the range, highest first. */
+  top: Breakdown;
+};
+
+/** One alias row for the CSV export, with its channel and country breakdown. */
+export type TrafficExportRow = {
+  alias: string;
+  hits: number;
+  expired: number;
+  missing: number;
+  qr_downloads: number;
+  channels: Breakdown;
+  countries: Breakdown;
 };
 
 export type TrafficDay = {
@@ -107,6 +120,7 @@ export interface AliasRepository {
   traffic(): Promise<AliasTraffic[]>;
   trafficFor(slug: string, range?: TrafficRange): Promise<AliasTrafficDetail | null>;
   trafficOverview(range?: TrafficRange): Promise<TrafficOverview>;
+  trafficExport(range: TrafficRange): Promise<TrafficExportRow[]>;
   trafficDays(days?: number): Promise<TrafficDay[]>;
 }
 

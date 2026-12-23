@@ -1,6 +1,8 @@
 import { getSessionAccess, logActivity } from '@/lib/access';
 import { normalizeSlug } from '@/lib/alias';
+import { dayKey, resolveRange, shiftDay } from '@/lib/date';
 import { getRepository } from '@/lib/repo';
+import type { Breakdown } from '@/lib/repo/types';
 import { getSession } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -8,6 +10,10 @@ export const dynamic = 'force-dynamic';
 function cell(value: string | number): string {
   const text = String(value);
   return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function pairList(rows: Breakdown): string {
+  return rows.map((row) => `${row.name}: ${row.hits}`).join(' | ');
 }
 
 export async function GET(request: Request) {
@@ -28,23 +34,47 @@ export async function GET(request: Request) {
   }
 
   const url = new URL(request.url);
-  const days = Math.min(365, Math.max(1, Math.floor(Number(url.searchParams.get('days')) || 30)));
   const only = normalizeSlug(url.searchParams.get('alias') ?? '');
+  const fromRaw = url.searchParams.get('from') ?? undefined;
+  const toRaw = url.searchParams.get('to') ?? undefined;
 
-  let rows = await (await getRepository(session)).trafficDays(days).catch(() => []);
+  let range: { from: string; to: string };
+  if (!fromRaw && !toRaw && url.searchParams.get('days')) {
+    // Older links use ?days=N; keep them working.
+    const days = Math.min(365, Math.max(1, Math.floor(Number(url.searchParams.get('days')) || 30)));
+    const today = dayKey();
+    range = { from: shiftDay(today, -(days - 1)), to: today };
+  } else {
+    range = resolveRange(fromRaw, toRaw);
+  }
+
+  let rows = await (await getRepository(session)).trafficExport(range).catch(() => []);
   if (only) rows = rows.filter((row) => row.alias.toLowerCase() === only);
 
-  await logActivity(session, 'export.csv', only || 'all links', `Last ${days} days`);
+  await logActivity(session, 'export.csv', only || 'all links', `${range.from} → ${range.to}`);
 
-  const header = 'alias,day,hits,expired,missing,qr_downloads';
+  const header = 'alias,from,to,hits,expired,missing,qr_downloads,channels,countries';
   const body = [
     header,
     ...rows.map((row) =>
-      [row.alias, row.day, row.hits, row.expired, row.missing, row.qr_downloads].map(cell).join(','),
+      [
+        row.alias,
+        range.from,
+        range.to,
+        row.hits,
+        row.expired,
+        row.missing,
+        row.qr_downloads,
+        pairList(row.channels),
+        pairList(row.countries),
+      ]
+        .map(cell)
+        .join(','),
     ),
   ].join('\n');
 
-  const filename = only ? `cit-to-${only}-hits-${days}d.csv` : `cit-to-hits-${days}d.csv`;
+  const safeOnly = only.replace(/[^a-z0-9._-]+/gi, '-').replace(/^-+|-+$/g, '');
+  const filename = `${safeOnly ? `cit-to-${safeOnly}` : 'cit-to'}-hits-${range.from}-to-${range.to}.csv`;
 
   return new Response(body, {
     headers: {

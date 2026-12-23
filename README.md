@@ -21,7 +21,7 @@ The app ships with two data sources:
 | `/` | Not found. There is no public landing page; the root URL shows the animated 404 view. |
 | `/home` | Permanent redirect to `/dashboard` (legacy URL). |
 | `/login` | Sign-in with Google SSO, email + password, or the demo account. |
-| `/dashboard` | Signed-in overview: link table, 7/30-day hit totals, QR downloads, charts, search and filtering, create/edit/delete dialogs. |
+| `/dashboard` | Signed-in overview: link table with destination previews, range totals, top links and traffic breakdowns, search and status filter, bulk expiry/QR/delete actions, copy short link, create/edit/delete dialogs. |
 | `/dashboard/[alias]` | Per-alias detail with daily hits, channels, referrers, device type, operating system, browser and country. |
 | `/dashboard/profile` | Profile details, password change and QR code style settings. |
 | `/dashboard/admin` | Admin only: user list (add user, approve, change role) and activity log. |
@@ -203,7 +203,9 @@ stored.
 | `PATCH /api/admin/users/[email]` | Admin only: approve a user or change their role. |
 | `GET /api/resolve?alias=…` | Resolve a slug without redirecting. |
 | `GET /api/qr?alias=<alias>` | Styled QR code (`format=svg|png`, `size=128…1024`, uses the signed-in user's saved style). `GET /api/qr/[alias]` stays for simple aliases. |
-| `GET /api/export/hits` | CSV export of traffic rows (`days=1…365`, optional `alias`). Approved users only. |
+| `GET /api/export/hits` | CSV export of traffic totals per alias for a date range (`from=YYYY-MM-DD&to=YYYY-MM-DD`, up to 365 days; `days=1…365` still works; optional `alias`). Includes hits, expired, missing, QR downloads, channels and countries. Approved users only. |
+| `GET /api/export/qr?aliases=a,b` | ZIP of PNG QR codes for up to 200 selected links, in the signed-in user's saved style. Each file counts as a QR download. Approved users only. |
+| `GET /api/preview?url=…` | Reads the destination page title for the link preview. Blocks local and private hosts; cached in memory for 30 minutes. Approved users only. |
 
 All handlers are `force-dynamic`; responses are private, session-scoped data.
 
@@ -217,7 +219,8 @@ app). On 2026-12-22 these cit.to-only additions were deployed there:
 | Method & path | Auth | Purpose |
 | --- | --- | --- |
 | `GET /url_redirects/traffic` | Bearer | One summary per alias with hits: `hits_7d`, `hits_30d`, `hits_total`, `expired_30d`, `qr_downloads_30d`, `last_hit_day`. |
-| `GET /url_redirects/traffic/overview?days=30` | Bearer | Totals (`hits`, `qr_downloads`) and visitor breakdowns (`devices`, `systems`, `browsers`, `countries`) summed over every alias. Accepts `from=YYYY-MM-DD&to=YYYY-MM-DD` instead of `days` for a custom date range (up to 365 days). |
+| `GET /url_redirects/traffic/overview?days=30` | Bearer | Totals (`hits`, `qr_downloads`), visitor breakdowns (`devices`, `systems`, `browsers`, `countries`) and `top` (up to 5 aliases by redirect hits) summed over every alias. Accepts `from=YYYY-MM-DD&to=YYYY-MM-DD` instead of `days` for a custom date range (up to 365 days). |
+| `GET /url_redirects/traffic/export?from=…&to=…` | Bearer | One row per alias with `hits`, `expired`, `missing`, `qr_downloads`, `channels[]` and `countries[]` for the date range. Accepts `days` instead of `from`/`to`. Used by the CSV export. |
 | `GET /url_redirects/{alias}/traffic?days=30` | Bearer | One alias plus `range_hits`, `range_expired`, `range_qr_downloads`, `days[]`, `channels[]`, `referrers[]`, `devices[]`, `systems[]`, `browsers[]` and `countries[]`. Accepts `from=YYYY-MM-DD&to=YYYY-MM-DD` instead of `days` for a custom date range (up to 365 days). |
 | `GET /traffic/days?days=30` | Bearer | Per-alias, per-day rows for charts and CSV export. |
 | `POST /hits` | Public | Records an app-side hit (`kind=qr_download`) for an existing alias. |

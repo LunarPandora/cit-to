@@ -80,6 +80,7 @@ const ACTIVITY_LABEL: Record<string, string> = {
   'link.updated': 'Link updated',
   'link.deleted': 'Link deleted',
   'export.csv': 'CSV exported',
+  'qr.zip': 'QR codes downloaded',
   'qr.style_updated': 'QR style updated',
 };
 

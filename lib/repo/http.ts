@@ -8,6 +8,7 @@ import {
   type AliasRepository,
   type AliasTraffic,
   type AliasTrafficDetail,
+  type TrafficExportRow,
   type TrafficOverview,
 } from './types';
 
@@ -253,8 +254,30 @@ export function httpRepository(token: string): AliasRepository {
         systems: normalizeBreakdown(row.systems),
         browsers: normalizeBreakdown(row.browsers),
         countries: normalizeBreakdown(row.countries),
+        top: normalizeBreakdown(row.top),
       };
       return overview;
+    },
+
+    async trafficExport(range) {
+      const query = `from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`;
+      const response = await call(`/url_redirects/traffic/export?${query}`);
+      const body = await readJson(response);
+      if (!response.ok || !Array.isArray(body)) {
+        throw new AliasError(messageFrom(body, 'Could not export traffic.'), response.status);
+      }
+      return body.map((entry) => {
+        const row = entry as Record<string, unknown>;
+        return {
+          alias: String(row.alias ?? ''),
+          hits: Number(row.hits ?? 0),
+          expired: Number(row.expired ?? 0),
+          missing: Number(row.missing ?? 0),
+          qr_downloads: Number(row.qr_downloads ?? 0),
+          channels: normalizeBreakdown(row.channels),
+          countries: normalizeBreakdown(row.countries),
+        } satisfies TrafficExportRow;
+      });
     },
 
     async trafficDays(days = 30) {

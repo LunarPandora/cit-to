@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ArrowLeft, Download, ExternalLink, QrCode } from 'lucide-react';
 
-import { CopyButton, StatusBadge } from '@/components/aliases/aliases-section';
+import { CopyButton, CopyShortLinkButton, StatusBadge } from '@/components/aliases/aliases-section';
 import { HitChart } from '@/components/dashboard/hit-chart';
 import { Breakdown } from '@/components/dashboard/traffic-breakdown';
 import { getSessionAccess } from '@/lib/access';
@@ -126,6 +126,7 @@ export async function AliasStatsView({
             {alias.alias}
           </h1>
           <StatusBadge alias={alias} />
+          <CopyShortLinkButton alias={alias.alias} />
         </div>
 
         <div className="mt-3 flex min-w-0 items-center gap-1">
@@ -207,7 +208,7 @@ export async function AliasStatsView({
             </h2>
           </div>
           <a
-            href={`/api/export/hits?days=30&alias=${encodeURIComponent(alias.alias)}`}
+            href={`/api/export/hits?from=${range.from}&to=${range.to}&alias=${encodeURIComponent(alias.alias)}`}
             className={secondaryButtonClass}
           >
             <Download className="size-4" />
