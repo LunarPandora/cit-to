@@ -27,6 +27,10 @@ export type HitInput = {
   kind?: HitKind;
   channel?: string | null;
   referrer?: string | null;
+  device?: string | null;
+  os?: string | null;
+  browser?: string | null;
+  country?: string | null;
 };
 
 /** One day of traffic for one alias: the rollup a stats table would hold. */
@@ -39,6 +43,10 @@ export type HitTally = {
   qr_downloads: number;
   channels: Record<string, number>;
   referrers: Record<string, number>;
+  devices: Record<string, number>;
+  systems: Record<string, number>;
+  browsers: Record<string, number>;
+  countries: Record<string, number>;
 };
 
 export type AliasTraffic = {
@@ -51,10 +59,16 @@ export type AliasTraffic = {
   last_hit_day: string | null;
 };
 
+export type Breakdown = { name: string; hits: number }[];
+
 export type AliasTrafficDetail = AliasTraffic & {
   days: { day: string; hits: number; expired: number }[];
-  channels: { name: string; hits: number }[];
-  referrers: { name: string; hits: number }[];
+  channels: Breakdown;
+  referrers: Breakdown;
+  devices: Breakdown;
+  systems: Breakdown;
+  browsers: Breakdown;
+  countries: Breakdown;
 };
 
 export type TrafficDay = {

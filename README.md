@@ -22,7 +22,7 @@ The app ships with two data sources:
 | `/home` | Permanent redirect to `/dashboard` (legacy URL). |
 | `/login` | Sign-in with Google SSO, email + password, or the demo account. |
 | `/dashboard` | Signed-in overview: link table, 7/30-day hit totals, QR downloads, charts, search and filtering, create/edit/delete dialogs. |
-| `/dashboard/[alias]` | Per-alias detail with daily hits, channels and referrers. |
+| `/dashboard/[alias]` | Per-alias detail with daily hits, channels, referrers, device type, operating system, browser and country. |
 | `/dashboard/profile` | Profile details, password change and QR code style settings. |
 | `/dashboard/admin` | Admin only: user list (add user, approve, change role) and activity log. |
 | `/<alias>` | Catch-all redirect: resolves the slug, records the hit, then redirects. |
@@ -165,6 +165,13 @@ are only readable by admins.
 `?src=qr` on a short link tags scans coming from a QR code as their own channel,
 and `?src=` values are tallied alongside referrers.
 
+Each hit also gets small visitor labels: device type (`mobile`, `tablet`,
+`desktop`, `bot`), operating system, browser and country code. Device, system and
+browser come from the User-Agent header. Country comes from the nginx `X-Geo-Country`
+header (its local GeoIP database), with a cached `country.is` lookup when the header
+is missing (for example on IPv6). The raw User-Agent and the IP address are never
+stored.
+
 ### Security details
 
 - Mutating handlers call `isSameOrigin()` and return `403` on a foreign `Origin`.
@@ -210,7 +217,7 @@ app). On 2026-12-22 these cit.to-only additions were deployed there:
 | Method & path | Auth | Purpose |
 | --- | --- | --- |
 | `GET /url_redirects/traffic` | Bearer | One summary per alias with hits: `hits_7d`, `hits_30d`, `hits_total`, `expired_30d`, `qr_downloads_30d`, `last_hit_day`. |
-| `GET /url_redirects/{alias}/traffic?days=30` | Bearer | One alias plus `days[]`, `channels[]` and `referrers[]`. |
+| `GET /url_redirects/{alias}/traffic?days=30` | Bearer | One alias plus `days[]`, `channels[]`, `referrers[]`, `devices[]`, `systems[]`, `browsers[]` and `countries[]`. |
 | `GET /traffic/days?days=30` | Bearer | Per-alias, per-day rows for charts and CSV export. |
 | `POST /hits` | Public | Records an app-side hit (`kind=qr_download`) for an existing alias. |
 | `POST /auth/google/exchange` | Public, throttled | Verifies a Google ID token and returns a Passport token for a `cit_users` row. Used by Google sign-in. |
@@ -218,11 +225,15 @@ app). On 2026-12-22 these cit.to-only additions were deployed there:
 
 Behaviour added to the existing routes:
 - `POST /redirect` now inserts a row into `url_redirect_hits` (`outcome=ok` or `expired`).
-  It reads optional `src` (as `channel`) and `referrer` fields from the request body.
+  It reads optional `src` (as `channel`), `referrer`, `device`, `os`, `browser` and
+  `country` fields from the request body.
   A failure to record never breaks the redirect response.
 - New table `url_redirect_hits`: `alias`, `day`, `outcome` (`ok`/`expired`/`missing`),
   `kind` (`redirect`/`qr_download`), `channel`, `referrer`. Migration:
   `database/migrations/2026_12_22_100000_create_url_redirect_hits_table.php`.
+- `url_redirect_hits` also stores nullable `device`, `os`, `browser` and `country`
+  (2-letter code). Migration:
+  `database/migrations/2026_12_23_120000_add_visitor_fields_to_url_redirect_hits_table.php`.
 - Google sign-in tokens: new `cit_users` table (`email`, `name`) and a Passport client
   with provider `cit_users`. `/auth/google/exchange` checks the Google ID token
   (`aud` = `GOOGLE_CLIENT_ID`, verified email, allowed domain), creates or updates the
@@ -287,8 +298,10 @@ repo is ever shared or made public, rotate those values first.
 
 - Demo mode resets on every server restart — writes, hits and edits are in memory.
 - In `api` mode the API counts redirect hits itself. The app sends QR downloads to
-  `POST /hits` (`kind=qr_download`, `channel=qr`) and passes `src` and the referring
-  host to `POST /redirect`.
+  `POST /hits` (`kind=qr_download`, `channel=qr`) and passes `src`, the referring
+  host and the visitor labels (`device`, `os`, `browser`, `country`) to `POST /redirect`.
+- Hits stored before 2026-12-23 have no device, system, browser or country values;
+  the breakdowns fill from new hits only.
 - Google sign-in exchanges the Google ID token at the API for a one-hour cit.to token
   (same lifetime as password sign-in tokens). In `api` mode, if the exchange fails the
   login stops with the `sso_api` error instead of opening a session without API access.

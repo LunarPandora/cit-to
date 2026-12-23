@@ -77,7 +77,14 @@ export function parseAliasInput(body: unknown): ParseResult {
 /** Resolves a slug to a live alias, using fixtures in demo mode. */
 export async function resolveAlias(
   slug: string,
-  meta?: { src?: string; referrer?: string | null },
+  meta?: {
+    src?: string;
+    referrer?: string | null;
+    device?: string | null;
+    os?: string | null;
+    browser?: string | null;
+    country?: string | null;
+  },
 ): Promise<Alias | null> {
   if (isDemoSource) {
     return memoryRepository().findByAlias(slug);
@@ -87,11 +94,15 @@ export async function resolveAlias(
     const response = await fetch(`${process.env.API_BASE_URL || 'https://api.calvin.ac.id'}/redirect`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      // src and referrer only label the hit the API records; they do not change resolution.
+      // Visitor labels only describe the hit the API records; they do not change resolution.
       body: JSON.stringify({
         alias: slug,
         src: meta?.src ?? null,
         referrer: meta?.referrer ?? null,
+        device: meta?.device ?? null,
+        os: meta?.os ?? null,
+        browser: meta?.browser ?? null,
+        country: meta?.country ?? null,
       }),
       cache: 'no-store',
     });

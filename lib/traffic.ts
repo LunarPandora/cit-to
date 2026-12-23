@@ -41,6 +41,12 @@ export async function recordRedirect(
   slug: string,
   resolved: boolean,
   src?: string | string[],
+  visitor?: {
+    device?: string | null;
+    os?: string | null;
+    browser?: string | null;
+    country?: string | null;
+  },
 ): Promise<void> {
   const repository = recorder();
   if (!repository) return;
@@ -57,6 +63,10 @@ export async function recordRedirect(
     outcome,
     channel: channelFrom(src),
     referrer: await referrerHost(),
+    device: visitor?.device ?? null,
+    os: visitor?.os ?? null,
+    browser: visitor?.browser ?? null,
+    country: visitor?.country ?? null,
   });
 }
 

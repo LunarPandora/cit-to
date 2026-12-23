@@ -61,6 +61,10 @@ function tallyFor(state: Store, alias: string, day: string): HitTally {
     qr_downloads: 0,
     channels: {},
     referrers: {},
+    devices: {},
+    systems: {},
+    browsers: {},
+    countries: {},
   };
   state.traffic.push(created);
   state.index.set(key, created);
@@ -104,10 +108,13 @@ function summarize(name: string, tallies: HitTally[]): AliasTraffic {
 }
 
 /** Merges the per-day channel/referrer maps into ranked lists. */
-function breakdown(tallies: HitTally[], key: 'channels' | 'referrers') {
+function breakdown(
+  tallies: HitTally[],
+  key: 'channels' | 'referrers' | 'devices' | 'systems' | 'browsers' | 'countries',
+) {
   const totals = new Map<string, number>();
   for (const tally of tallies) {
-    for (const [name, count] of Object.entries(tally[key])) {
+    for (const [name, count] of Object.entries(tally[key] ?? {})) {
       totals.set(name, (totals.get(name) ?? 0) + count);
     }
   }
@@ -208,6 +215,22 @@ export function memoryRepository(): AliasRepository {
       if (hit.referrer) {
         tally.referrers[hit.referrer] = (tally.referrers[hit.referrer] ?? 0) + 1;
       }
+      if (hit.device) {
+        const devices = (tally.devices ??= {});
+        devices[hit.device] = (devices[hit.device] ?? 0) + 1;
+      }
+      if (hit.os) {
+        const systems = (tally.systems ??= {});
+        systems[hit.os] = (systems[hit.os] ?? 0) + 1;
+      }
+      if (hit.browser) {
+        const browsers = (tally.browsers ??= {});
+        browsers[hit.browser] = (browsers[hit.browser] ?? 0) + 1;
+      }
+      if (hit.country) {
+        const countries = (tally.countries ??= {});
+        countries[hit.country] = (countries[hit.country] ?? 0) + 1;
+      }
     },
 
     async traffic() {
@@ -242,6 +265,10 @@ export function memoryRepository(): AliasRepository {
         })),
         channels: breakdown(recent, 'channels'),
         referrers: breakdown(recent, 'referrers'),
+        devices: breakdown(recent, 'devices'),
+        systems: breakdown(recent, 'systems'),
+        browsers: breakdown(recent, 'browsers'),
+        countries: breakdown(recent, 'countries'),
       };
 
       return detail;

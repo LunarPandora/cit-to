@@ -58,6 +58,43 @@ const POSTER = new Set([
   'kk-sby',
 ]);
 
+const DEVICES: [string, number][] = [
+  ['mobile', 60],
+  ['desktop', 31],
+  ['tablet', 7],
+  ['bot', 2],
+];
+
+const SYSTEMS: [string, number][] = [
+  ['android', 42],
+  ['ios', 29],
+  ['windows', 14],
+  ['macos', 7],
+  ['linux', 5],
+  ['other', 3],
+];
+
+const BROWSERS: [string, number][] = [
+  ['chrome', 43],
+  ['safari', 24],
+  ['whatsapp', 12],
+  ['instagram', 8],
+  ['firefox', 4],
+  ['edge', 3],
+  ['samsung', 3],
+  ['other', 3],
+];
+
+const COUNTRIES: [string, number][] = [
+  ['ID', 88],
+  ['SG', 4],
+  ['MY', 2],
+  ['AU', 2],
+  ['US', 2],
+  ['JP', 1],
+  ['NL', 1],
+];
+
 const REFERRERS: [string, number][] = [
   ['direct', 34],
   ['mail.google.com', 18],
@@ -143,6 +180,30 @@ export function buildDemoTraffic(now: Date = new Date()): HitTally[] {
         const channels: Record<string, number> = poster
           ? { qr: Math.round(hits * (0.28 + rand() * 0.22)) }
           : { link: Math.round(hits * 0.75) };
+        const devices = split(rand, hits, [
+          weighted(rand, DEVICES),
+          weighted(rand, DEVICES),
+          weighted(rand, DEVICES),
+          weighted(rand, DEVICES),
+        ]);
+        const systems = split(rand, hits, [
+          weighted(rand, SYSTEMS),
+          weighted(rand, SYSTEMS),
+          weighted(rand, SYSTEMS),
+          weighted(rand, SYSTEMS),
+        ]);
+        const browsers = split(rand, hits, [
+          weighted(rand, BROWSERS),
+          weighted(rand, BROWSERS),
+          weighted(rand, BROWSERS),
+          weighted(rand, BROWSERS),
+        ]);
+        const countries = split(rand, hits, [
+          weighted(rand, COUNTRIES),
+          weighted(rand, COUNTRIES),
+          weighted(rand, COUNTRIES),
+          weighted(rand, COUNTRIES),
+        ]);
         tallies.push({
           alias: alias.alias,
           day,
@@ -152,6 +213,10 @@ export function buildDemoTraffic(now: Date = new Date()): HitTally[] {
           qr_downloads: poster && rand() > 0.82 ? 1 + Math.floor(rand() * 3) : 0,
           channels,
           referrers,
+          devices,
+          systems,
+          browsers,
+          countries,
         });
         continue;
       }
@@ -177,6 +242,10 @@ export function buildDemoTraffic(now: Date = new Date()): HitTally[] {
         qr_downloads: 0,
         channels: {},
         referrers: { direct: expired },
+        devices: {},
+        systems: {},
+        browsers: {},
+        countries: {},
       });
     }
   }

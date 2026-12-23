@@ -8,6 +8,13 @@ import { getSessionAccess } from '@/lib/access';
 import { normalizeSlug } from '@/lib/alias';
 import { formatDate } from '@/lib/date';
 import { isDemoSource } from '@/lib/env';
+import {
+  BROWSER_LABEL,
+  DEVICE_LABEL,
+  SYSTEM_LABEL,
+  countryLabel,
+  labelFor,
+} from '@/lib/traffic-labels';
 import { getRepository } from '@/lib/repo';
 import {
   UnauthorizedError,
@@ -34,6 +41,10 @@ const EMPTY_TRAFFIC: AliasTrafficDetail = {
   days: [],
   channels: [],
   referrers: [],
+  devices: [],
+  systems: [],
+  browsers: [],
+  countries: [],
 };
 
 function Stat({ label, value, hint }: { label: string; value: number; hint: string }) {
@@ -55,11 +66,13 @@ function Breakdown({
   hint,
   rows,
   empty,
+  formatName,
 }: {
   title: string;
   hint: string;
   rows: { name: string; hits: number }[];
   empty: string;
+  formatName?: (name: string) => string;
 }) {
   const total = rows.reduce((sum, row) => sum + row.hits, 0);
   const peak = Math.max(1, ...rows.map((row) => row.hits));
@@ -84,7 +97,11 @@ function Breakdown({
             <li key={row.name}>
               <div className="flex items-baseline justify-between gap-3 text-[12.5px]">
                 <span className="truncate text-ink">
-                  {row.name === 'direct' ? 'Direct / no referrer' : row.name}
+                  {formatName
+                    ? formatName(row.name)
+                    : row.name === 'direct'
+                      ? 'Direct / no referrer'
+                      : row.name}
                 </span>
                 <span className="tnum shrink-0 text-ink-soft">
                   {row.hits.toLocaleString('en-GB')}
@@ -211,6 +228,37 @@ export async function AliasStatsView({ rawAlias }: { rawAlias: string }) {
           {stats.last_hit_day ? ` · last followed ${formatDate(stats.last_hit_day)}` : ''}
         </p>
       </section>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Breakdown
+          title="Device type"
+          hint="From the browser user agent. Only the device type is stored, not the full agent."
+          rows={stats.devices}
+          formatName={(name) => labelFor(DEVICE_LABEL, name)}
+          empty="No device data yet."
+        />
+        <Breakdown
+          title="Country"
+          hint="From the visitor IP country lookup. Only the country code is stored, not the IP address."
+          rows={stats.countries}
+          formatName={countryLabel}
+          empty="No country data yet."
+        />
+        <Breakdown
+          title="Operating system"
+          hint="The platform reported by the browser user agent."
+          rows={stats.systems}
+          formatName={(name) => labelFor(SYSTEM_LABEL, name)}
+          empty="No system data yet."
+        />
+        <Breakdown
+          title="Browser"
+          hint="The browser or in-app viewer that opened the link."
+          rows={stats.browsers}
+          formatName={(name) => labelFor(BROWSER_LABEL, name)}
+          empty="No browser data yet."
+        />
+      </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Breakdown

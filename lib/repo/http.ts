@@ -47,6 +47,10 @@ function normalizeTrafficDetail(row: Record<string, unknown>): AliasTrafficDetai
     days,
     channels: normalizeBreakdown(row.channels),
     referrers: normalizeBreakdown(row.referrers),
+    devices: normalizeBreakdown(row.devices),
+    systems: normalizeBreakdown(row.systems),
+    browsers: normalizeBreakdown(row.browsers),
+    countries: normalizeBreakdown(row.countries),
   };
 }
 
