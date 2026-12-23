@@ -1,6 +1,5 @@
 'use client';
 
-import { motion } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { KeyRound, Mail } from 'lucide-react';
@@ -217,12 +216,7 @@ export function LoginCard({
       </section>
 
       <section className="flex flex-1 flex-col px-5 py-10 sm:px-10 sm:py-14 lg:min-h-dvh lg:justify-center lg:px-14 lg:py-16 xl:px-20">
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-          className="mx-auto w-full max-w-[26.5rem]"
-        >
+        <div className="mx-auto w-full max-w-[26.5rem] animate-page-in">
           <h2 className="font-display text-[2.25rem] font-semibold leading-[1.05] tracking-[-0.035em] text-ink">
             Sign in
           </h2>
@@ -366,7 +360,7 @@ export function LoginCard({
             </div>
           ) : null}
 
-        </motion.div>
+        </div>
       </section>
 
       <Modal

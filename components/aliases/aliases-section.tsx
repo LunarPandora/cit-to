@@ -1,6 +1,5 @@
 'use client';
 
-import { motion } from 'motion/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -316,12 +315,9 @@ export function AliasesSection({
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.map((row, index) => (
-                    <motion.tr
+                  {visible.map((row) => (
+                    <tr
                       key={row.id}
-                      initial={{ opacity: 0, y: 4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: Math.min(index, 8) * 0.018, duration: 0.2 }}
                       className="group border-b border-line/70 transition-colors last:border-0 hover:bg-brand-50/25"
                     >
                       <td className="whitespace-nowrap px-4 py-3">
@@ -382,7 +378,7 @@ export function AliasesSection({
                         <td className="px-3 py-3">
                           <div className="flex items-center justify-end gap-0.5 opacity-60 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                             <Link
-                              href={`/dashboard/${encodeURIComponent(row.alias)}`}
+                              href={`/dashboard/stats?alias=${encodeURIComponent(row.alias)}`}
                               aria-label={`Statistics for ${row.alias}`}
                               title="Statistics"
                               className={ghostButtonClass}
@@ -412,21 +408,15 @@ export function AliasesSection({
                           </div>
                         </td>
                       ) : null}
-                    </motion.tr>
+                    </tr>
                   ))}
                 </tbody>
               </table>
             </div>
 
             <div className="divide-y divide-line/70 md:hidden">
-              {visible.map((row, index) => (
-                <motion.div
-                  key={row.id}
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: Math.min(index, 8) * 0.018, duration: 0.2 }}
-                  className="p-3.5"
-                >
+              {visible.map((row) => (
+                <div key={row.id} className="p-3.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-[13.5px] leading-tight">
@@ -476,7 +466,7 @@ export function AliasesSection({
                       </div>
                     ) : null}
                   </div>
-                </motion.div>
+                </div>
               ))}
             </div>
           </>

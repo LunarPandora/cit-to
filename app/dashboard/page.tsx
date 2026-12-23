@@ -85,7 +85,7 @@ export default async function DashboardPage({
     }
   }
 
-  if (unauthorized) redirect('/login?expired=1');
+  if (unauthorized) redirect('/api/auth/session-expired');
 
   const view = applyQuery(rows as AliasRow[], query, { aliasOnly: restricted });
   const live = rows.filter((row) => ['active', 'always'].includes(validity(row))).length;

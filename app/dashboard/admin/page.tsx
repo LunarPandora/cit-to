@@ -23,12 +23,14 @@ export default async function AdminPage() {
   const admins = users.filter((user) => user.role === 'admin').length;
   const standard = users.filter((user) => user.role === 'standard').length;
   const pending = users.filter((user) => user.role === 'pending').length;
+  const denied = users.filter((user) => user.role === 'denied').length;
 
   const stats = [
     { label: 'Users', value: users.length },
     { label: 'Admin', value: admins },
     { label: 'Standard', value: standard },
     { label: 'Pending', value: pending },
+    { label: 'Denied', value: denied },
   ];
 
   return (
@@ -41,7 +43,7 @@ export default async function AdminPage() {
 
       <section
         aria-label="Access summary"
-        className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-card sm:grid-cols-4"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-card sm:grid-cols-5"
       >
         {stats.map((stat) => (
           <div key={stat.label} className="bg-surface px-4 py-3.5">

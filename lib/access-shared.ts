@@ -1,4 +1,4 @@
-export type AccessRole = 'admin' | 'standard' | 'pending';
+export type AccessRole = 'admin' | 'standard' | 'pending' | 'denied';
 
 export type AccessUser = {
   email: string;
@@ -25,6 +25,7 @@ export const ROLE_LABEL: Record<AccessRole, string> = {
   admin: 'Admin',
   standard: 'Standard user',
   pending: 'Pending approval',
+  denied: 'Denied',
 };
 
 export function roleLabel(role: AccessRole): string {
@@ -55,6 +56,7 @@ const ACTIVITY_LABEL: Record<string, string> = {
   'user.registered': 'New account',
   'user.added': 'User added',
   'user.approved': 'User approved',
+  'user.denied': 'User denied',
   'user.role_changed': 'Role changed',
   'link.created': 'Link created',
   'link.updated': 'Link updated',

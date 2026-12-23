@@ -1,6 +1,5 @@
 'use client';
 
-import { motion } from 'motion/react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { CheckCircle2, ShieldCheck } from 'lucide-react';
@@ -90,12 +89,7 @@ export function ProfilePanels({
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <motion.section
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.26 }}
-        className={cn(cardClass, 'p-5')}
-      >
+      <section className={cn(cardClass, 'p-5')}>
         <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-ink">Identity</h2>
         <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
           Read-only details from your account.
@@ -114,14 +108,9 @@ export function ProfilePanels({
           Name, email and role come from the HR directory. Ask IT if any of them look wrong — they
           cannot be edited here.
         </p>
-      </motion.section>
+      </section>
 
-      <motion.section
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.05, duration: 0.26 }}
-        className={cn(cardClass, 'p-5')}
-      >
+      <section className={cn(cardClass, 'p-5')}>
         <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-ink">
           Update password
         </h2>
@@ -219,7 +208,7 @@ export function ProfilePanels({
             </p>
           </form>
         )}
-      </motion.section>
+      </section>
     </div>
   );
 }

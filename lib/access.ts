@@ -40,7 +40,7 @@ type AccessData = {
 type Actor = { email: string; name?: string };
 
 const ACTIVITY_LIMIT = 2000;
-const ROLE_RANK: Record<AccessRole, number> = { pending: 0, standard: 1, admin: 2 };
+const ROLE_RANK: Record<AccessRole, number> = { pending: 0, denied: 0, standard: 1, admin: 2 };
 
 const globalState = globalThis as unknown as {
   __citAccess?: AccessData;
@@ -52,7 +52,7 @@ function normalizeEmail(email: string): string {
 }
 
 function normalizeRole(value: unknown): AccessRole {
-  return value === 'admin' || value === 'standard' ? value : 'pending';
+  return value === 'admin' || value === 'standard' || value === 'denied' ? value : 'pending';
 }
 
 function nowIso(): string {
@@ -92,6 +92,7 @@ function seedData(): AccessData {
           user('demo@calvin.ac.id', 'Demo Administrator', 'admin'),
           user('staff@calvin.ac.id', 'Staff', 'standard'),
           user('student@calvin.ac.id', 'Student', 'pending'),
+          user('denied@calvin.ac.id', 'Denied User', 'denied'),
         ]
       : [],
     activity: [],
@@ -377,7 +378,9 @@ export async function setUserRole(
 ): Promise<AccessUser> {
   const email = normalizeEmail(rawEmail);
   const role: AccessRole | null =
-    rawRole === 'admin' || rawRole === 'standard' || rawRole === 'pending' ? rawRole : null;
+    rawRole === 'admin' || rawRole === 'standard' || rawRole === 'pending' || rawRole === 'denied'
+      ? rawRole
+      : null;
   if (!role) throw new AccessError('Choose a valid role.');
   const actorEmail = normalizeEmail(actor.email);
 
@@ -392,7 +395,7 @@ export async function setUserRole(
     if (previous === role) return withEffective(record);
 
     record.role = role;
-    if (role === 'pending') {
+    if (role === 'pending' || role === 'denied') {
       record.approved_at = null;
       record.approved_by = null;
     } else {
@@ -400,7 +403,12 @@ export async function setUserRole(
       record.approved_by = actorEmail;
     }
 
-    const action = previous === 'pending' && role !== 'pending' ? 'user.approved' : 'user.role_changed';
+    const action =
+      role === 'denied'
+        ? 'user.denied'
+        : previous === 'pending' && role !== 'pending'
+          ? 'user.approved'
+          : 'user.role_changed';
     pushActivity(data, {
       actor_email: actorEmail,
       actor_name: actor.name?.trim() || actorEmail,

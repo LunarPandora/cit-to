@@ -1,3 +1,16 @@
+/**
+ * Public origin of the request. Next builds request.url from its own bind
+ * address (e.g. http://localhost:3400), so behind a proxy we read the
+ * forwarded host and proto headers instead.
+ */
+export function publicOrigin(headers: Headers, fallback: string): string {
+  const first = (value: string | null) => value?.split(',')[0]?.trim() || '';
+  const host = first(headers.get('x-forwarded-host')) || first(headers.get('host'));
+  if (!host) return fallback;
+  const proto = first(headers.get('x-forwarded-proto')) || 'http';
+  return `${proto}://${host}`;
+}
+
 export function sanitizeNext(value: string | null | undefined): string {
   if (!value) return '';
   if (!value.startsWith('/') || value.startsWith('//')) return '';
