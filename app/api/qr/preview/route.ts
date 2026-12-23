@@ -13,6 +13,7 @@ export async function GET(request: Request) {
     light: params.get('light') ?? DEFAULT_QR_STYLE.light,
     shape: params.get('shape') ?? DEFAULT_QR_STYLE.shape,
     margin: params.get('margin') ?? DEFAULT_QR_STYLE.margin,
+    logo: params.get('logo') ?? null,
   });
   const format = parseQrFormat(params.get('format'));
   const size = parseQrSize(params.get('size'), 256, 512);

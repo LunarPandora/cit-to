@@ -38,7 +38,7 @@ The app ships with two data sources:
 | Type | Instrument Sans (display) and Inter (body), loaded with `next/font/google` |
 | Sessions | `jose` — encrypted JWT (`dir` + `A256GCM`) in an httpOnly cookie |
 | UI primitives | `@radix-ui/react-dialog` for modals, `lucide-react` icons, `sonner` toasts, `motion` for page and link-transition animations |
-| QR codes | `qrcode` + `sharp` (SVG/PNG generated server-side, default brand `#800507`, per-user style saved from Profile) |
+| QR codes | `qrcode` + `sharp` (SVG/PNG generated server-side, default brand `#800507`, per-user colors/shape/quiet zone/center logo saved from Profile) |
 | Package manager | Bun (`bun.lock`) |
 | Build | `next build` with `output: 'standalone'` |
 

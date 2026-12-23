@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
+import sharp from 'sharp';
 
 import { getSessionAccess, logActivity } from '@/lib/access';
 import { isSameOrigin, jsonError, noOriginResponse, readJsonBody } from '@/lib/http';
 import { getQrStyle, saveQrStyle } from '@/lib/qr-style';
+import { sanitizeQrStyle } from '@/lib/qr-style-shared';
 import { getSession } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -36,12 +38,26 @@ export async function POST(request: Request) {
       );
     }
 
-    const style = await saveQrStyle(session.email, body);
+    const candidate = sanitizeQrStyle(body);
+    if (candidate.logo?.startsWith('data:image/')) {
+      try {
+        const bytes = Buffer.from(candidate.logo.split(',')[1] ?? '', 'base64');
+        // Force a full decode so corrupt files are rejected before they are saved.
+        await sharp(bytes).raw().toBuffer();
+      } catch {
+        return NextResponse.json(
+          { error: 'That logo image could not be read. Upload a PNG, JPG or WebP image.' },
+          { status: 400 },
+        );
+      }
+    }
+
+    const style = await saveQrStyle(session.email, candidate);
     await logActivity(
       session,
       'qr.style_updated',
       'QR code style',
-      `${style.shape}, ${style.dark} on ${style.light}`,
+      `${style.shape}, ${style.dark} on ${style.light}${style.logo ? ', with logo' : ''}`,
     );
     return NextResponse.json({ ok: true, style });
   } catch (error) {
