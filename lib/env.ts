@@ -4,7 +4,7 @@ export const API_BASE_URL = read(process.env.API_BASE_URL) || 'https://api.calvi
 export const API_CLIENT_ID = read(process.env.API_CLIENT_ID);
 export const API_CLIENT_SECRET = read(process.env.API_CLIENT_SECRET);
 
-export const APP_ORIGIN = read(process.env.APP_ORIGIN) || 'http://127.0.0.1:3000';
+export const APP_ORIGIN = read(process.env.APP_ORIGIN) || 'http://127.0.0.1:3400';
 
 export const DATA_SOURCE = read(process.env.DATA_SOURCE) === 'api' ? 'api' : 'demo';
 export const isDemoSource = DATA_SOURCE === 'demo';

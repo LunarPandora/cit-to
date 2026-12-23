@@ -242,7 +242,7 @@ Behaviour added to the existing routes:
 ```bash
 bun install
 cp .env.example .env.local     # .env.local is already present in this private repo
-bun run dev                    # http://127.0.0.1:3000
+bun run dev                    # http://127.0.0.1:3400
 ```
 
 With `DATA_SOURCE=demo` and `AUTH_PROVIDERS=google,password,demo`, open `/login`
@@ -252,9 +252,9 @@ Scripts:
 
 | Command | Effect |
 | --- | --- |
-| `bun run dev` | `next dev` on `127.0.0.1:3000` |
+| `bun run dev` | `next dev` on `127.0.0.1:3400` |
 | `bun run build` | Production build (standalone output) |
-| `bun run start` | Serve the production build on `127.0.0.1:3000` |
+| `bun run start` | Serve the production build on `127.0.0.1:3400` |
 | `bun run typecheck` | `tsc --noEmit` |
 
 ## Configuration
@@ -265,7 +265,7 @@ All variables are read in `lib/env.ts`; `.env.example` documents them.
 | --- | --- | --- |
 | `DATA_SOURCE` | `demo` | `demo` = fixtures, `api` = legacy Passport API. |
 | `AUTH_PROVIDERS` | `google,password,demo` | Comma-separated methods offered on `/login`. |
-| `APP_ORIGIN` | `http://127.0.0.1:3000` | Public origin; used for OAuth redirect URIs and QR targets. |
+| `APP_ORIGIN` | `http://127.0.0.1:3400` | Public origin; used for OAuth redirect URIs and QR targets. |
 | `AUTH_SECRET` | dev fallback | Encrypts the session cookie. Generate with `openssl rand -hex 32`. |
 | `API_BASE_URL` | `https://api.calvin.ac.id` | Legacy API root. |
 | `API_CLIENT_ID` / `API_CLIENT_SECRET` | — | Passport client credentials (client 5 is the existing cit.to client). Required for password sign-in and all `api`-mode repository calls. |
