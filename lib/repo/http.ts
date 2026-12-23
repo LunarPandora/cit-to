@@ -230,8 +230,11 @@ export function httpRepository(token: string): AliasRepository {
       return detail;
     },
 
-    async trafficOverview(days = 30) {
-      const response = await call(`/url_redirects/traffic/overview?days=${days}`);
+    async trafficOverview(range) {
+      const query = range
+        ? `from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`
+        : 'days=30';
+      const response = await call(`/url_redirects/traffic/overview?${query}`);
       const body = await readJson(response);
       if (!response.ok || !body || typeof body !== 'object') {
         throw new AliasError(

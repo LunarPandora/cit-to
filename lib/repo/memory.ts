@@ -275,8 +275,8 @@ export function memoryRepository(): AliasRepository {
       return detail;
     },
 
-    async trafficOverview(days = 30) {
-      const window = new Set(daysBack(days));
+    async trafficOverview(range) {
+      const window = new Set(range ? rangeDays(range.from, range.to) : daysBack(30));
       const recent = store().traffic.filter((tally) => window.has(tally.day));
       const overview: TrafficOverview = {
         devices: breakdown(recent, 'devices'),

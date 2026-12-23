@@ -101,7 +101,7 @@ export interface AliasRepository {
   recordHit(hit: HitInput): Promise<void>;
   traffic(): Promise<AliasTraffic[]>;
   trafficFor(slug: string, range?: TrafficRange): Promise<AliasTrafficDetail | null>;
-  trafficOverview(days?: number): Promise<TrafficOverview>;
+  trafficOverview(range?: TrafficRange): Promise<TrafficOverview>;
   trafficDays(days?: number): Promise<TrafficDay[]>;
 }
 

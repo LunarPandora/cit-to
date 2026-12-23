@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Download, Info } from 'lucide-react';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { AliasesSection } from '@/components/aliases/aliases-section';
@@ -7,7 +8,7 @@ import { PageHeader } from '@/components/dashboard/page-header';
 import { Breakdown } from '@/components/dashboard/traffic-breakdown';
 import { getSessionAccess, ownsAlias } from '@/lib/access';
 import { applyQuery, parseQuery, type AliasRow } from '@/lib/aliases-view';
-import { validity } from '@/lib/date';
+import { dayKey, formatDate, resolveRange, validity } from '@/lib/date';
 import { isDemoSource } from '@/lib/env';
 import { getRepository } from '@/lib/repo';
 import {
@@ -17,7 +18,12 @@ import {
 } from '@/lib/repo/types';
 import { getSession } from '@/lib/session';
 import { BROWSER_LABEL, DEVICE_LABEL, countryLabel, labelFor } from '@/lib/traffic-labels';
-import { eyebrowClass, metaLabelClass, secondaryButtonClass } from '@/lib/styles';
+import {
+  dateInputClass,
+  eyebrowClass,
+  metaLabelClass,
+  secondaryButtonClass,
+} from '@/lib/styles';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,7 +39,12 @@ export default async function DashboardPage({
 
   const access = await getSessionAccess(session);
   const restricted = !access.approved;
-  const query = parseQuery(await searchParams);
+  const params = await searchParams;
+  const query = parseQuery(params);
+  const firstParam = (value: string | string[] | undefined) =>
+    Array.isArray(value) ? value[0] : value;
+  const range = resolveRange(firstParam(params.from), firstParam(params.to));
+  const today = dayKey();
 
   let rows: Alias[] = [];
   let hits30 = 0;
@@ -73,7 +84,7 @@ export default async function DashboardPage({
       const byAlias = new Map(traffic.map((entry) => [entry.alias.toLowerCase(), entry]));
       hits30 = traffic.reduce((sum, entry) => sum + entry.hits_30d, 0);
       qr30 = traffic.reduce((sum, entry) => sum + entry.qr_downloads_30d, 0);
-      overview = await repository.trafficOverview(30).catch(() => null);
+      overview = await repository.trafficOverview(range).catch(() => null);
       rows = rows.map((row) => {
         const entry = byAlias.get(row.alias.toLowerCase());
         return Object.assign(row, {
@@ -138,11 +149,61 @@ export default async function DashboardPage({
 
       {!restricted && overview ? (
         <section aria-label="Traffic overview" className="space-y-3">
-          <div>
-            <p className={eyebrowClass}>Traffic overview</p>
-            <h2 className="mt-1 font-display text-[18px] font-bold tracking-[-0.01em] text-ink">
-              All links · last 30 days
-            </h2>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className={eyebrowClass}>Traffic overview</p>
+              <h2 className="mt-1 font-display text-[18px] font-bold tracking-[-0.01em] text-ink">
+                All links · {formatDate(range.from)} → {formatDate(range.to)}
+              </h2>
+            </div>
+
+            <form method="get" action="/dashboard" className="flex flex-wrap items-end gap-2">
+              {query.q ? <input type="hidden" name="q" value={query.q} /> : null}
+              {query.sort ? (
+                <>
+                  <input type="hidden" name="sort" value={query.sort} />
+                  <input type="hidden" name="dir" value={query.dir} />
+                </>
+              ) : null}
+              {query.per !== 25 ? <input type="hidden" name="per" value={String(query.per)} /> : null}
+              <label className="flex flex-col gap-1">
+                <span className={metaLabelClass}>From</span>
+                <input
+                  type="date"
+                  name="from"
+                  defaultValue={range.from}
+                  max={today}
+                  className={dateInputClass}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className={metaLabelClass}>To</span>
+                <input
+                  type="date"
+                  name="to"
+                  defaultValue={range.to}
+                  max={today}
+                  className={dateInputClass}
+                />
+              </label>
+              <button type="submit" className={secondaryButtonClass}>
+                Apply range
+              </button>
+              <Link
+                href={
+                  query.q || query.sort || query.per !== 25
+                    ? `/dashboard?${new URLSearchParams({
+                        ...(query.q ? { q: query.q } : {}),
+                        ...(query.sort ? { sort: query.sort, dir: query.dir } : {}),
+                        ...(query.per !== 25 ? { per: String(query.per) } : {}),
+                      }).toString()}`
+                    : '/dashboard'
+                }
+                className="self-center text-[12.5px] text-ink-soft underline-offset-2 transition hover:text-ink hover:underline"
+              >
+                Reset
+              </Link>
+            </form>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <Breakdown

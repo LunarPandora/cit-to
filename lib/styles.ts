@@ -18,6 +18,9 @@ export const secondaryButtonClass = `${buttonBase} min-h-11 border border-line b
 export const ghostButtonClass =
   'inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-soft/70 transition hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand-100';
 
+export const dateInputClass =
+  'h-10 rounded-[10px] border border-line bg-surface px-3 text-[14px] text-ink outline-none transition hover:border-ink-soft/25 focus:border-brand-300 focus:ring-[3px] focus:ring-brand-100/80';
+
 export const cardClass = 'rounded-2xl border border-line bg-surface shadow-card';
 
 export const eyebrowClass =

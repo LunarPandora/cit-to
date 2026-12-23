@@ -25,6 +25,7 @@ import {
 import { getSession } from '@/lib/session';
 import {
   cardClass,
+  dateInputClass,
   eyebrowClass,
   ghostButtonClass,
   metaLabelClass,
@@ -61,9 +62,6 @@ function Stat({ label, value, hint }: { label: string; value: number; hint: stri
     </div>
   );
 }
-
-const dateInputClass =
-  'h-10 rounded-[10px] border border-line bg-surface px-3 text-[14px] text-ink outline-none transition hover:border-ink-soft/25 focus:border-brand-300 focus:ring-[3px] focus:ring-brand-100/80';
 
 export async function AliasStatsView({
   rawAlias,
