@@ -62,6 +62,7 @@ const ACTIVITY_LABEL: Record<string, string> = {
   'link.updated': 'Link updated',
   'link.deleted': 'Link deleted',
   'export.csv': 'CSV exported',
+  'qr.style_updated': 'QR style updated',
 };
 
 export function activityLabel(action: string): string {

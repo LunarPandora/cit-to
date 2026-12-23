@@ -23,7 +23,7 @@ The app ships with two data sources:
 | `/login` | Sign-in with Google SSO, email + password, or the demo account. |
 | `/dashboard` | Signed-in overview: link table, 7/30-day hit totals, QR downloads, charts, search and filtering, create/edit/delete dialogs. |
 | `/dashboard/[alias]` | Per-alias detail with daily hits, channels and referrers. |
-| `/dashboard/profile` | Profile details and password change / reset request panels. |
+| `/dashboard/profile` | Profile details, password change and QR code style settings. |
 | `/dashboard/admin` | Admin only: user list (add user, approve, change role) and activity log. |
 | `/<alias>` | Catch-all redirect: resolves the slug, records the hit, then redirects. |
 | `/profile` | Permanent redirect to `/dashboard/profile` (legacy URL). |
@@ -38,7 +38,7 @@ The app ships with two data sources:
 | Type | Instrument Sans (display) and Inter (body), loaded with `next/font/google` |
 | Sessions | `jose` — encrypted JWT (`dir` + `A256GCM`) in an httpOnly cookie |
 | UI primitives | `@radix-ui/react-dialog` for modals, `lucide-react` icons, `sonner` toasts, `motion` for page and link-transition animations |
-| QR codes | `qrcode` (SVG/PNG generated server-side, branded `#800507`) |
+| QR codes | `qrcode` + `sharp` (SVG/PNG generated server-side, default brand `#800507`, per-user style saved from Profile) |
 | Package manager | Bun (`bun.lock`) |
 | Build | `next build` with `output: 'standalone'` |
 
@@ -191,7 +191,7 @@ and `?src=` values are tallied alongside referrers.
 | `GET/POST /api/admin/users` | Admin only: list users, add a user. |
 | `PATCH /api/admin/users/[email]` | Admin only: approve a user or change their role. |
 | `GET /api/resolve?alias=…` | Resolve a slug without redirecting. |
-| `GET /api/qr/[alias]` | Branded QR code (`format=svg|png`, `size=128…1024`). |
+| `GET /api/qr?alias=<alias>` | Styled QR code (`format=svg|png`, `size=128…1024`, uses the signed-in user's saved style). `GET /api/qr/[alias]` stays for simple aliases. |
 | `GET /api/export/hits` | CSV export of traffic rows (`days=1…365`, optional `alias`). Approved users only. |
 
 All handlers are `force-dynamic`; responses are private, session-scoped data.

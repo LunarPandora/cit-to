@@ -133,7 +133,7 @@ export async function AliasStatsView({ rawAlias }: { rawAlias: string }) {
   if (!alias) notFound();
 
   const stats = traffic ?? EMPTY_TRAFFIC;
-  const qrPath = `/api/qr/${encodeURIComponent(alias.alias)}`;
+  const qrPath = `/api/qr?alias=${encodeURIComponent(alias.alias)}`;
   const encodeNote = `cit.to/${alias.alias}?src=qr`;
 
   return (
@@ -230,7 +230,7 @@ export async function AliasStatsView({ rawAlias }: { rawAlias: string }) {
       <section className={cardClass + ' grid gap-4 p-4 sm:grid-cols-[auto_1fr] sm:items-center sm:p-5'}>
         <div className="w-fit rounded-xl border border-line bg-white p-2">
           <img
-            src={`${qrPath}?size=132&count=0`}
+            src={`${qrPath}&size=132&count=0`}
             alt={`QR code for cit.to/${alias.alias}`}
             width={132}
             height={132}
@@ -250,11 +250,11 @@ export async function AliasStatsView({ rawAlias }: { rawAlias: string }) {
           </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <a href={`${qrPath}?format=svg&size=512`} className={secondaryButtonClass}>
+            <a href={`${qrPath}&format=svg&size=512`} className={secondaryButtonClass}>
               <Download className="size-4" />
               Download SVG
             </a>
-            <a href={`${qrPath}?format=png&size=1024`} className={secondaryButtonClass}>
+            <a href={`${qrPath}&format=png&size=1024`} className={secondaryButtonClass}>
               <Download className="size-4" />
               PNG
             </a>
