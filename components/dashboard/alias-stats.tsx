@@ -40,6 +40,9 @@ const EMPTY_TRAFFIC: AliasTrafficDetail = {
   expired_30d: 0,
   qr_downloads_30d: 0,
   last_hit_day: null,
+  range_hits: 0,
+  range_expired: 0,
+  range_qr_downloads: 0,
   days: [],
   channels: [],
   referrers: [],
@@ -189,10 +192,10 @@ export async function AliasStatsView({
         aria-label="Traffic summary"
         className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-card sm:grid-cols-4"
       >
-        <Stat label="Hits · 30d" value={stats.hits_30d} hint="redirects" />
+        <Stat label="Hits · range" value={stats.range_hits} hint="redirects" />
         <Stat label="Hits · 7d" value={stats.hits_7d} hint="this week" />
         <Stat label="Expired · 30d" value={stats.expired_30d} hint="missed" />
-        <Stat label="QR · 30d" value={stats.qr_downloads_30d} hint="downloads" />
+        <Stat label="QR · range" value={stats.range_qr_downloads} hint="downloads" />
       </section>
 
       <section className={cardClass + ' p-4 sm:p-5'}>

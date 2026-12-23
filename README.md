@@ -217,8 +217,8 @@ app). On 2026-12-22 these cit.to-only additions were deployed there:
 | Method & path | Auth | Purpose |
 | --- | --- | --- |
 | `GET /url_redirects/traffic` | Bearer | One summary per alias with hits: `hits_7d`, `hits_30d`, `hits_total`, `expired_30d`, `qr_downloads_30d`, `last_hit_day`. |
-| `GET /url_redirects/traffic/overview?days=30` | Bearer | Visitor breakdowns summed over every alias: `devices`, `systems`, `browsers`, `countries`. Accepts `from=YYYY-MM-DD&to=YYYY-MM-DD` instead of `days` for a custom date range (up to 365 days). |
-| `GET /url_redirects/{alias}/traffic?days=30` | Bearer | One alias plus `days[]`, `channels[]`, `referrers[]`, `devices[]`, `systems[]`, `browsers[]` and `countries[]`. Accepts `from=YYYY-MM-DD&to=YYYY-MM-DD` instead of `days` for a custom date range (up to 365 days). |
+| `GET /url_redirects/traffic/overview?days=30` | Bearer | Totals (`hits`, `qr_downloads`) and visitor breakdowns (`devices`, `systems`, `browsers`, `countries`) summed over every alias. Accepts `from=YYYY-MM-DD&to=YYYY-MM-DD` instead of `days` for a custom date range (up to 365 days). |
+| `GET /url_redirects/{alias}/traffic?days=30` | Bearer | One alias plus `range_hits`, `range_expired`, `range_qr_downloads`, `days[]`, `channels[]`, `referrers[]`, `devices[]`, `systems[]`, `browsers[]` and `countries[]`. Accepts `from=YYYY-MM-DD&to=YYYY-MM-DD` instead of `days` for a custom date range (up to 365 days). |
 | `GET /traffic/days?days=30` | Bearer | Per-alias, per-day rows for charts and CSV export. |
 | `POST /hits` | Public | Records an app-side hit (`kind=qr_download`) for an existing alias. |
 | `POST /auth/google/exchange` | Public, throttled | Verifies a Google ID token and returns a Passport token for a `cit_users` row. Used by Google sign-in. |

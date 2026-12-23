@@ -47,8 +47,6 @@ export default async function DashboardPage({
   const today = dayKey();
 
   let rows: Alias[] = [];
-  let hits30 = 0;
-  let qr30 = 0;
   let overview: TrafficOverview | null = null;
   let loadError: string | null = null;
   let unauthorized = false;
@@ -82,8 +80,6 @@ export default async function DashboardPage({
     } else {
       const traffic = await repository.traffic();
       const byAlias = new Map(traffic.map((entry) => [entry.alias.toLowerCase(), entry]));
-      hits30 = traffic.reduce((sum, entry) => sum + entry.hits_30d, 0);
-      qr30 = traffic.reduce((sum, entry) => sum + entry.qr_downloads_30d, 0);
       overview = await repository.trafficOverview(range).catch(() => null);
       rows = rows.map((row) => {
         const entry = byAlias.get(row.alias.toLowerCase());
@@ -123,8 +119,8 @@ export default async function DashboardPage({
         { label: 'Live', value: live, hint: 'resolving now' },
         { label: 'Scheduled', value: scheduled, hint: 'start later' },
         { label: 'Expired', value: expired, hint: 'retired' },
-        { label: 'Hits · 30d', value: hits30, hint: 'redirects' },
-        { label: 'QR · 30d', value: qr30, hint: 'downloads' },
+        { label: 'Hits · range', value: overview?.hits ?? 0, hint: 'redirects' },
+        { label: 'QR · range', value: overview?.qr_downloads ?? 0, hint: 'downloads' },
       ];
 
   return (

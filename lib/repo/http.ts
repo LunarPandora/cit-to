@@ -45,6 +45,9 @@ function normalizeTrafficDetail(row: Record<string, unknown>): AliasTrafficDetai
 
   return {
     ...normalizeTraffic(row),
+    range_hits: Number(row.range_hits ?? 0),
+    range_expired: Number(row.range_expired ?? 0),
+    range_qr_downloads: Number(row.range_qr_downloads ?? 0),
     days,
     channels: normalizeBreakdown(row.channels),
     referrers: normalizeBreakdown(row.referrers),
@@ -244,6 +247,8 @@ export function httpRepository(token: string): AliasRepository {
       }
       const row = body as Record<string, unknown>;
       const overview: TrafficOverview = {
+        hits: Number(row.hits ?? 0),
+        qr_downloads: Number(row.qr_downloads ?? 0),
         devices: normalizeBreakdown(row.devices),
         systems: normalizeBreakdown(row.systems),
         browsers: normalizeBreakdown(row.browsers),

@@ -62,6 +62,9 @@ export type AliasTraffic = {
 export type Breakdown = { name: string; hits: number }[];
 
 export type AliasTrafficDetail = AliasTraffic & {
+  range_hits: number;
+  range_expired: number;
+  range_qr_downloads: number;
   days: { day: string; hits: number; expired: number }[];
   channels: Breakdown;
   referrers: Breakdown;
@@ -75,6 +78,8 @@ export type TrafficRange = { from: string; to: string };
 
 /** Visitor breakdown summed over every alias in the day window. */
 export type TrafficOverview = {
+  hits: number;
+  qr_downloads: number;
   devices: Breakdown;
   systems: Breakdown;
   browsers: Breakdown;

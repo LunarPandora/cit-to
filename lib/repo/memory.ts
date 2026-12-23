@@ -257,8 +257,20 @@ export function memoryRepository(): AliasRepository {
       const recent = tallies.filter((tally) => inWindow.has(tally.day));
       const byDay = new Map(recent.map((tally) => [tally.day, tally]));
 
+      const rangeTotals = recent.reduce(
+        (acc, tally) => ({
+          hits: acc.hits + tally.hits,
+          expired: acc.expired + tally.expired,
+          qr_downloads: acc.qr_downloads + tally.qr_downloads,
+        }),
+        { hits: 0, expired: 0, qr_downloads: 0 },
+      );
+
       const detail: AliasTrafficDetail = {
         ...summarize(row.alias, tallies),
+        range_hits: rangeTotals.hits,
+        range_expired: rangeTotals.expired,
+        range_qr_downloads: rangeTotals.qr_downloads,
         days: window.map((day) => ({
           day,
           hits: byDay.get(day)?.hits ?? 0,
@@ -278,7 +290,15 @@ export function memoryRepository(): AliasRepository {
     async trafficOverview(range) {
       const window = new Set(range ? rangeDays(range.from, range.to) : daysBack(30));
       const recent = store().traffic.filter((tally) => window.has(tally.day));
+      let hits = 0;
+      let qrDownloads = 0;
+      for (const tally of recent) {
+        hits += tally.hits;
+        qrDownloads += tally.qr_downloads;
+      }
       const overview: TrafficOverview = {
+        hits,
+        qr_downloads: qrDownloads,
         devices: breakdown(recent, 'devices'),
         systems: breakdown(recent, 'systems'),
         browsers: breakdown(recent, 'browsers'),
