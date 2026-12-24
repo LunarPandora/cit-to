@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { ADMIN_EMAILS, GOOGLE_ALLOWED_DOMAINS, isDemoSource } from './env';
+import { MAX_NOTIFICATION_ID_LENGTH } from './notifications-shared';
 import type { SessionUser } from './session-token';
 import {
   isApproved,
@@ -52,7 +53,10 @@ function normalizeSeen(raw: unknown): Record<string, string[]> {
   for (const [email, ids] of Object.entries(raw as Record<string, unknown>)) {
     if (!email || !Array.isArray(ids)) continue;
     const clean = ids
-      .filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 200)
+      .filter(
+        (id): id is string =>
+          typeof id === 'string' && id.length > 0 && id.length <= MAX_NOTIFICATION_ID_LENGTH,
+      )
       .slice(-SEEN_NOTIFICATIONS_LIMIT);
     result[normalizeEmail(email)] = clean;
   }
@@ -361,7 +365,8 @@ export async function getSeenNotifications(email: string): Promise<string[]> {
 export async function markNotificationsSeen(email: string, ids: string[]): Promise<void> {
   const key = normalizeEmail(email);
   const clean = ids.filter(
-    (id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 200,
+    (id): id is string =>
+      typeof id === 'string' && id.length > 0 && id.length <= MAX_NOTIFICATION_ID_LENGTH,
   );
   if (!key || clean.length === 0) return;
   const unique = [...new Set(clean)].slice(-SEEN_NOTIFICATIONS_LIMIT);

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { markNotificationsSeen } from '@/lib/access';
 import { isSameOrigin, jsonError, noOriginResponse, readJsonBody } from '@/lib/http';
+import { MAX_NOTIFICATION_ID_LENGTH } from '@/lib/notifications-shared';
 import { rateLimit } from '@/lib/rate-limit';
 import { getSession } from '@/lib/session';
 
@@ -19,7 +20,10 @@ export async function POST(request: Request) {
   const body = await readJsonBody(request);
   const raw = Array.isArray(body.ids) ? body.ids : [];
   const ids = raw
-    .filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 200)
+    .filter(
+      (id): id is string =>
+        typeof id === 'string' && id.length > 0 && id.length <= MAX_NOTIFICATION_ID_LENGTH,
+    )
     .slice(0, 100);
   if (ids.length === 0) {
     return NextResponse.json({ error: 'Choose at least one notification.' }, { status: 400 });

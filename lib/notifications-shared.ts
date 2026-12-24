@@ -1,3 +1,7 @@
+/** Longest notification id the read API accepts. Broken-destination ids embed
+ *  the destination URL, and the database allows 255 characters for it. */
+export const MAX_NOTIFICATION_ID_LENGTH = 600;
+
 export type NotificationKind = 'pending' | 'expiring' | 'broken';
 
 export type NotificationItem = {
