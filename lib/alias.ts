@@ -1,10 +1,22 @@
+import { cacheAlias, cachedAlias, forgetCachedAlias } from './alias-cache';
 import { isDemoSource } from './env';
-import { normalizeDate } from './date';
+import { normalizeDate, validity } from './date';
+import { flushQueuedHits, queueHit } from './hit-queue';
 import { isReservedSlug } from './reserved';
 import { memoryRepository } from './repo/memory';
 import type { Alias, AliasInput } from './repo/types';
 
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9._-]*$/i;
+const REDIRECT_TIMEOUT_MS = 3500;
+
+function hitChannel(src: string | undefined): string | null {
+  const clean = (src ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '')
+    .slice(0, 16);
+  return clean || null;
+}
 
 export function normalizeSlug(raw: string): string {
   let decoded = raw;
@@ -90,6 +102,27 @@ export async function resolveAlias(
     return memoryRepository().findByAlias(slug);
   }
 
+  // While the API is down, serve the last known alias from memory. The hit is
+  // queued and replayed with POST /hits once the API is reachable again.
+  const fallback = (): Alias | null => {
+    const stale = cachedAlias(slug, { allowStale: true });
+    if (!stale) return null;
+    const state = validity(stale);
+    if (state !== 'active' && state !== 'always') return null;
+    queueHit({
+      alias: slug,
+      outcome: 'ok',
+      kind: 'redirect',
+      channel: hitChannel(meta?.src),
+      referrer: meta?.referrer ?? null,
+      device: meta?.device ?? null,
+      os: meta?.os ?? null,
+      browser: meta?.browser ?? null,
+      country: meta?.country ?? null,
+    });
+    return stale;
+  };
+
   try {
     const response = await fetch(`${process.env.API_BASE_URL || 'https://api.calvin.ac.id'}/redirect`, {
       method: 'POST',
@@ -105,11 +138,18 @@ export async function resolveAlias(
         country: meta?.country ?? null,
       }),
       cache: 'no-store',
+      signal: AbortSignal.timeout(REDIRECT_TIMEOUT_MS),
     });
-    if (!response.ok) return null;
+    if (response.status >= 500) return fallback();
+    if (!response.ok) {
+      // 400 = not started or expired, 404 = unknown. Forget that alias so a
+      // later outage cannot bring a retired link back.
+      forgetCachedAlias(slug);
+      return null;
+    }
     const body = (await response.json()) as Partial<Alias>;
-    if (!body || !body.value) return null;
-    return {
+    if (!body || !body.value) return fallback();
+    const alias: Alias = {
       id: Number(body.id ?? 0),
       alias: String(body.alias ?? slug),
       value: String(body.value),
@@ -120,7 +160,10 @@ export async function resolveAlias(
       created_at: String(body.created_at ?? ''),
       updated_at: String(body.updated_at ?? ''),
     };
+    cacheAlias(alias);
+    void flushQueuedHits().catch(() => undefined);
+    return alias;
   } catch {
-    return null;
+    return fallback();
   }
 }

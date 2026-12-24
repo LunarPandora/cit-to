@@ -5,6 +5,7 @@ import { normalizeSlug } from '@/lib/alias';
 import { jsonError } from '@/lib/http';
 import { currentQrStyle, qrFilename, qrTarget } from '@/lib/qr';
 import { renderQrPng } from '@/lib/qr-render';
+import { rateLimit } from '@/lib/rate-limit';
 import { getRepository } from '@/lib/repo';
 import { getSession } from '@/lib/session';
 import { recordQrDownload } from '@/lib/traffic';
@@ -27,6 +28,9 @@ export async function GET(request: Request) {
         { status: 403 },
       );
     }
+
+    const limited = rateLimit(request, 'export-qr', 10, 60, session.email);
+    if (limited) return limited;
 
     const url = new URL(request.url);
     const requested = (url.searchParams.get('aliases') ?? '')

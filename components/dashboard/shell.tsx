@@ -10,6 +10,7 @@ import { UserAvatar } from '@/components/ui/user-avatar';
 import { roleLabel, type AccessRole } from '@/lib/access-shared';
 import { cn } from '@/lib/cn';
 import { metaLabelClass } from '@/lib/styles';
+import { NotificationBell } from './notification-bell';
 import { PageTransition } from './page-transition';
 
 const NAV = [
@@ -45,6 +46,7 @@ export function DashboardShell({
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex">
         <div className="flex items-center gap-2 px-4 pb-5 pt-5">
           <BrandMark showTagline={false} />
+          <NotificationBell align="left" className="ml-auto" />
         </div>
 
         <nav className="flex flex-1 flex-col gap-0.5 px-3">
@@ -115,6 +117,7 @@ export function DashboardShell({
                 </Link>
               );
             })}
+            <NotificationBell align="right" />
             <SignOutButton compact />
           </nav>
         </header>

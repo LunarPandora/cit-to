@@ -1,11 +1,15 @@
 import { APP_ORIGIN } from '@/lib/env';
 import { parseQrFormat, parseQrSize } from '@/lib/qr';
 import { renderQrPng, renderQrSvg } from '@/lib/qr-render';
+import { rateLimit } from '@/lib/rate-limit';
 import { DEFAULT_QR_STYLE, sanitizeQrStyle } from '@/lib/qr-style-shared';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
+  const limited = rateLimit(request, 'qr-preview', 120, 60);
+  if (limited) return limited;
+
   const url = new URL(request.url);
   const params = url.searchParams;
   const style = sanitizeQrStyle({

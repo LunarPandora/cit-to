@@ -1,3 +1,4 @@
+import { cacheAliases } from '../alias-cache';
 import { API_BASE_URL } from '../env';
 import { normalizeDate, rangeDays } from '../date';
 import {
@@ -113,7 +114,10 @@ export function httpRepository(token: string): AliasRepository {
         throw new AliasError(messageFrom(body, 'Could not load short links.'), response.status);
       }
       if (!Array.isArray(body)) return [];
-      return body.map((row) => normalizeRow(row as Record<string, unknown>));
+      const rows = body.map((row) => normalizeRow(row as Record<string, unknown>));
+      // Warm the redirect cache so public links still resolve if the API drops.
+      cacheAliases(rows);
+      return rows;
     },
 
     async findAnyByAlias(slug) {

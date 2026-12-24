@@ -8,6 +8,8 @@ export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 8;
  *  dropped session cookie apart from a first visit. */
 export const SESSION_HINT_COOKIE = 'cit_session_hint';
 export const SESSION_HINT_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+/** Active sessions renew their one-hour API token after this much time. */
+export const SESSION_RENEW_AFTER_SECONDS = 60 * 40;
 
 export type AuthProvider = 'google' | 'password' | 'demo';
 
@@ -23,6 +25,8 @@ export type SessionUser = {
   /** Legacy Passport access token. Absent for demo sessions and for Google
    *  sessions until the API accepts Google identities. */
   apiToken?: string;
+  /** Issued-at time (seconds) of the session cookie. */
+  iat?: number;
 };
 
 let cachedKey: Uint8Array | null = null;
@@ -65,6 +69,7 @@ export async function openSession(token: string): Promise<SessionUser | null> {
       role: typeof payload.role === 'string' ? payload.role : undefined,
       userId: typeof payload.userId === 'number' ? payload.userId : undefined,
       apiToken: typeof payload.apiToken === 'string' ? payload.apiToken : undefined,
+      iat: typeof payload.iat === 'number' ? payload.iat : undefined,
     };
   } catch {
     return null;

@@ -3,6 +3,7 @@ import sharp from 'sharp';
 
 import { getSessionAccess, logActivity } from '@/lib/access';
 import { isSameOrigin, jsonError, noOriginResponse, readJsonBody } from '@/lib/http';
+import { rateLimit } from '@/lib/rate-limit';
 import { getQrStyle, saveQrStyle } from '@/lib/qr-style';
 import { sanitizeQrStyle } from '@/lib/qr-style-shared';
 import { getSession } from '@/lib/session';
@@ -37,6 +38,9 @@ export async function POST(request: Request) {
         { status: 403 },
       );
     }
+
+    const limited = rateLimit(request, 'qr-style-write', 60, 60, session.email);
+    if (limited) return limited;
 
     const candidate = sanitizeQrStyle(body);
     if (candidate.logo?.startsWith('data:image/')) {

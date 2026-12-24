@@ -1,6 +1,7 @@
 import { getSessionAccess, logActivity } from '@/lib/access';
 import { normalizeSlug } from '@/lib/alias';
 import { dayKey, resolveRange, shiftDay } from '@/lib/date';
+import { rateLimit } from '@/lib/rate-limit';
 import { getRepository } from '@/lib/repo';
 import { AliasError, UnauthorizedError, type Breakdown, type TrafficExportRow } from '@/lib/repo/types';
 import { getSession } from '@/lib/session';
@@ -39,6 +40,9 @@ export async function GET(request: Request) {
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     });
   }
+
+  const limited = rateLimit(request, 'export-hits', 20, 60, session.email);
+  if (limited) return limited;
 
   const url = new URL(request.url);
   const only = normalizeSlug(url.searchParams.get('alias') ?? '');

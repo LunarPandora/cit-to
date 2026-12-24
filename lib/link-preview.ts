@@ -58,7 +58,7 @@ function isPrivateIp(raw: string): boolean {
 }
 
 /** Blocks loopback, private networks and local host names before any fetch. */
-async function isPublicHost(hostname: string): Promise<boolean> {
+export async function isPublicHost(hostname: string): Promise<boolean> {
   const host = hostname
     .toLowerCase()
     .replace(/^\[|\]$/g, '')
@@ -213,4 +213,119 @@ export async function getLinkPreview(raw: string): Promise<PreviewData | null> {
   if (cache.size >= CACHE_MAX) cache.clear();
   cache.set(key, { value, at: Date.now() });
   return value;
+}
+
+export type DestinationHealth = {
+  ok: boolean;
+  status: number | null;
+  reason: string | null;
+};
+
+type HealthEntry = { value: DestinationHealth; at: number };
+const HEALTH_TTL_MS = 30 * 60 * 1000;
+const HEALTH_MAX = 1000;
+const HEALTH_TIMEOUT_MS = 6000;
+const globalHealth = globalThis as unknown as {
+  __citDestinationHealth?: Map<string, HealthEntry>;
+};
+
+/** Private or local host names cannot be checked from here; never call them broken. */
+function isPrivateName(hostname: string): boolean {
+  const host = hostname
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.$/, '');
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.lan') ||
+    host.endsWith('.home.arpa')
+  ) {
+    return true;
+  }
+  if (isIP(host)) return isPrivateIp(host);
+  return false;
+}
+
+/**
+ * Checks whether a destination still answers. Results are cached in memory so
+ * the notifications feed does not probe every link on every poll. Local and
+ * private hosts are skipped, and an uncheckable link is never reported broken.
+ */
+export async function checkDestination(raw: string): Promise<DestinationHealth> {
+  const ok: DestinationHealth = { ok: true, status: null, reason: null };
+  let url: URL;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    return ok;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return ok;
+
+  const cache = (globalHealth.__citDestinationHealth ??= new Map());
+  const key = url.toString();
+  const cached = cache.get(key);
+  if (cached && Date.now() - cached.at < HEALTH_TTL_MS) return cached.value;
+
+  let result: DestinationHealth = ok;
+  if (!isPrivateName(url.hostname)) {
+    let addressOk = true;
+    if (!isIP(url.hostname)) {
+      try {
+        const addresses = await lookup(url.hostname, { all: true, verbatim: true });
+        addressOk = addresses.length > 0 && addresses.every((entry) => !isPrivateIp(entry.address));
+        if (addresses.length === 0) {
+          result = { ok: false, status: null, reason: 'Domain not found' };
+        }
+      } catch {
+        addressOk = false;
+        result = { ok: false, status: null, reason: 'Domain not found' };
+      }
+    }
+
+    if (addressOk) {
+      try {
+        const response = await fetch(url, {
+          method: 'GET',
+          redirect: 'follow',
+          cache: 'no-store',
+          signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+          headers: { 'User-Agent': 'cit.to-link-check/1.0', Accept: '*/*' },
+        });
+        void response.body?.cancel().catch(() => undefined);
+        result =
+          response.status >= 400
+            ? { ok: false, status: response.status, reason: `Server returned HTTP ${response.status}` }
+            : { ok: true, status: response.status, reason: null };
+      } catch (error) {
+        const name = (error as Error).name;
+        result = {
+          ok: false,
+          status: null,
+          reason: name === 'TimeoutError' ? 'Did not respond in time' : 'Could not connect',
+        };
+      }
+    }
+  }
+
+  if (cache.size >= HEALTH_MAX) cache.clear();
+  cache.set(key, { value: result, at: Date.now() });
+  return result;
+}
+
+/** Last cached health answer for a destination, if any. */
+export function cachedDestinationHealth(raw: string): DestinationHealth | null {
+  const cache = globalHealth.__citDestinationHealth;
+  if (!cache) return null;
+  let key: string;
+  try {
+    key = new URL(raw.trim()).toString();
+  } catch {
+    return null;
+  }
+  const entry = cache.get(key);
+  if (!entry || Date.now() - entry.at >= HEALTH_TTL_MS) return null;
+  return entry.value;
 }

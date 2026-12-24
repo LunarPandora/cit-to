@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { getSessionAccess, logActivity } from '@/lib/access';
 import { parseAliasInput } from '@/lib/alias';
 import { isSameOrigin, jsonError, noOriginResponse } from '@/lib/http';
+import { rateLimit } from '@/lib/rate-limit';
 import { getRepository } from '@/lib/repo';
 import { getSession } from '@/lib/session';
 
@@ -39,6 +40,9 @@ export async function POST(request: Request) {
 
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
+
+  const limited = rateLimit(request, 'urls-write', 60, 60, session.email);
+  if (limited) return limited;
 
   const body = await request.json().catch(() => null);
   const parsed = parseAliasInput(body);

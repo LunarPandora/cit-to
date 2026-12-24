@@ -183,6 +183,23 @@ async function exchangeGoogleIdentity(
   }
 }
 
+/** Exchanges a still-valid token for a fresh one-hour token. Null on failure. */
+export async function refreshApiToken(token: string): Promise<string | null> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/cit/token/refresh`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!response.ok) return null;
+    const body = (await response.json().catch(() => null)) as { access_token?: unknown } | null;
+    return typeof body?.access_token === 'string' && body.access_token ? body.access_token : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Exchanges a verified Google ID token for a cit.to API token. */
 export async function exchangeGoogleIdToken(idToken: string): Promise<GoogleExchangeResult | null> {
   return exchangeGoogleIdentity({ id_token: idToken });

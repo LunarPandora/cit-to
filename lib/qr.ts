@@ -4,6 +4,7 @@ import { normalizeSlug } from './alias';
 import { APP_ORIGIN } from './env';
 import { renderQrPng, renderQrSvg } from './qr-render';
 import { getQrStyle } from './qr-style';
+import { rateLimit } from './rate-limit';
 import { DEFAULT_QR_STYLE, type QrStyle } from './qr-style-shared';
 import { publicRepository } from './repo';
 import { getSession } from './session';
@@ -44,6 +45,9 @@ export async function currentQrStyle(): Promise<QrStyle> {
 }
 
 export async function qrResponse(request: Request, rawAlias: string): Promise<Response> {
+  const limited = rateLimit(request, 'qr-public', 120, 60);
+  if (limited) return limited;
+
   const url = new URL(request.url);
   const slug = normalizeSlug(rawAlias);
 

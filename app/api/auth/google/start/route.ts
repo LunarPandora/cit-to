@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { APP_ORIGIN, GOOGLE_CLIENT_ID, googleMock, googleSsoConfigured } from '@/lib/env';
+import { rateLimit } from '@/lib/rate-limit';
 import { randomToken, sanitizeNext, sha256Base64Url } from '@/lib/redirect';
 
 export const dynamic = 'force-dynamic';
@@ -8,6 +9,9 @@ export const dynamic = 'force-dynamic';
 const TEMP_COOKIE_MAX_AGE = 60 * 10;
 
 export async function GET(request: Request) {
+  const limited = rateLimit(request, 'auth:google', 60, 60);
+  if (limited) return limited;
+
   if (!googleSsoConfigured) {
     return NextResponse.json(
       { error: 'Google sign-in is not configured on this deployment yet.' },

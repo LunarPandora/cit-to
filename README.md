@@ -128,6 +128,30 @@ cleared when it is used or on sign-out. Each page re-checks the session before
 rendering. When `expired=1` is set, the login page opens a modal that says the
 user was signed out after being inactive too long.
 
+The API access token lasts one hour, while the session cookie lasts eight. When
+a signed-in user opens the dashboard after 40 minutes, `middleware.ts` calls
+`POST /cit/token/refresh` with the still-valid token and stores the fresh token
+in the session cookie. A failed attempt is not retried for two minutes, so an
+API outage does not slow every request. This keeps active users signed in without
+another Google sign-in.
+
+### In-site notifications
+
+The dashboard has a notification bell (sidebar on desktop, header on mobile). It
+polls `GET /api/notifications` every minute while the page is open and shows a
+toast for items that arrive during the session. The feed has three kinds:
+
+| Kind | Who sees it | Source |
+| --- | --- | --- |
+| Pending approval | Admins | Users with role `pending` in the access store. |
+| Expiring soon | All signed-in users | Links whose end date is today or within 7 days. |
+| Broken destination | Approved users | Links whose destination fails a background check (DNS failure, connection error or HTTP 400+). |
+
+Destination checks are cached for 30 minutes and run in the background, up to 8
+per feed request. Local and private hosts are skipped, and an uncheckable link
+is never reported broken. Read state is per user in the access store (the last
+500 notification ids); `POST /api/notifications/read` marks items read.
+
 ### Roles and approvals
 
 Every signed-in email has one cit.to role, kept in `lib/access.ts`:
@@ -160,6 +184,12 @@ are only readable by admins.
 
 1. `app/[...slug]/page.tsx` normalises the slug (decode, trim slashes, lowercase).
 2. `resolveAlias()` looks it up — fixtures in demo mode, `POST /redirect` on the API otherwise.
+   The API call times out after 3.5 seconds. Successful resolutions are cached in
+   memory for 5 minutes (and the dashboard list warms the same cache). If the API
+   errors, times out or is unreachable, a cached alias that is still inside its
+   start/end dates is served for up to 24 hours, and the lost hit goes into a
+   small retry queue that replays it with `POST /hits` once the API answers again.
+   Known retired links are removed from the cache, so an outage cannot bring them back.
 3. `safeTarget()` rejects anything that is not `http:`/`https:`.
 4. `recordRedirect()` counts the hit **before** redirecting, because `redirect()`
    and `notFound()` both throw internally.
@@ -181,6 +211,16 @@ stored.
 ### Security details
 
 - Mutating handlers call `isSameOrigin()` and return `403` on a foreign `Origin`.
+- `lib/rate-limit.ts` is a small fixed-window limiter in memory (per process). It
+  returns `429` with `Retry-After`. Limits: password sign-in 10 per 5 minutes per
+  address + email (60 per 5 minutes per address), password reset 5 per 15 minutes
+  per address + email, Google start 60 per minute, demo sign-in 30 per minute,
+  password change 10 per 15 minutes, previews 60 per minute per user, CSV export
+  20 per minute per user, QR ZIP 10 per minute per user, link writes 60 per minute
+  per user, admin writes 30 per minute per user, public QR 120 per minute per
+  address, `/api/resolve` 120 per minute per address, notification polls 120 per
+  minute per user. The public redirect route is not rate limited because a campus
+  network shares one address.
 - `normalizeSlug()` + `SLUG_PATTERN` restrict aliases to letters, numbers, dots,
   hyphens and underscores (max 80 chars).
 - `isReservedSlug()` blocks app routes (`dashboard`, `login`, `api`, `_next`, …)
@@ -201,6 +241,8 @@ stored.
 | `GET /api/auth/google/start` | Begin Google SSO (PKCE, state cookies). |
 | `GET /api/auth/google/callback` | Finish Google SSO, start session. |
 | `POST /api/auth/logout` | Clear the session cookie. |
+| `GET /api/notifications` | In-site notification feed (pending approvals for admins, links expiring within 7 days, broken destinations) with unread count. |
+| `POST /api/notifications/read` | Mark notification ids as read for the signed-in user. |
 | `POST /api/auth/password/change` | Change password via the legacy API. |
 | `POST /api/auth/password/request` | Request a password reset. |
 | `GET/POST /api/urls` | List and create short links (pending accounts get alias, dates only on GET and 403 on POST). |
@@ -232,6 +274,7 @@ app). On 2026-12-22 these cit.to-only additions were deployed there:
 | `POST /hits` | Public | Records an app-side hit (`kind=qr_download`) for an existing alias. |
 | `POST /auth/google/exchange` | Public, throttled | Verifies a Google ID token and returns a Passport token for a `cit_users` row. Used by Google sign-in. |
 | `POST /cit/logout` | Bearer | Revokes the current token (accepts HR password tokens and cit.to Google tokens). |
+| `POST /cit/token/refresh` | Bearer | Issues a fresh one-hour token for the same user and client while the current token is still valid. Used by the middleware to keep active dashboard sessions signed in. |
 
 Behaviour added to the existing routes:
 - `POST /redirect` now inserts a row into `url_redirect_hits` (`outcome=ok` or `expired`).

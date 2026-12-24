@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { registerLogin } from '@/lib/access';
 import { passwordGrant, getCurrentUser } from '@/lib/api';
 import { isSameOrigin, jsonError, noOriginResponse, readJsonBody } from '@/lib/http';
+import { clientAddress, rateLimit } from '@/lib/rate-limit';
 import { startSession } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -17,6 +18,11 @@ export async function POST(request: Request) {
   if (!email || !password) {
     return NextResponse.json({ error: 'Enter your email and password.' }, { status: 400 });
   }
+
+  const limited =
+    rateLimit(request, 'auth:login-ip', 60, 300) ??
+    rateLimit(request, 'auth:login', 10, 300, `${clientAddress(request)}:${email.toLowerCase()}`);
+  if (limited) return limited;
 
   try {
     const tokens = await passwordGrant(email, password);

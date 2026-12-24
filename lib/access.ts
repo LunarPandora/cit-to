@@ -36,12 +36,28 @@ type AccessData = {
   users: AccessUser[];
   activity: ActivityEntry[];
   nextActivityId: number;
+  /** Notification ids already marked as read, keyed by user email. */
+  seenNotifications: Record<string, string[]>;
 };
 
 type Actor = { email: string; name?: string };
 
 const ACTIVITY_LIMIT = 2000;
+const SEEN_NOTIFICATIONS_LIMIT = 500;
 const ROLE_RANK: Record<AccessRole, number> = { pending: 0, denied: 0, standard: 1, admin: 2 };
+
+function normalizeSeen(raw: unknown): Record<string, string[]> {
+  const result: Record<string, string[]> = {};
+  if (!raw || typeof raw !== 'object') return result;
+  for (const [email, ids] of Object.entries(raw as Record<string, unknown>)) {
+    if (!email || !Array.isArray(ids)) continue;
+    const clean = ids
+      .filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 200)
+      .slice(-SEEN_NOTIFICATIONS_LIMIT);
+    result[normalizeEmail(email)] = clean;
+  }
+  return result;
+}
 
 const globalState = globalThis as unknown as {
   __citAccess?: AccessData;
@@ -100,6 +116,7 @@ function seedData(): AccessData {
       : [],
     activity: [],
     nextActivityId: 1,
+    seenNotifications: {},
   };
 }
 
@@ -133,6 +150,7 @@ async function load(): Promise<AccessData> {
           Number.isFinite(parsed.nextActivityId) && Number(parsed.nextActivityId) > 0
             ? Number(parsed.nextActivityId)
             : 1,
+        seenNotifications: normalizeSeen(parsed.seenNotifications),
       };
       globalState.__citAccess = data;
       return data;
@@ -332,6 +350,27 @@ export async function listUsers(): Promise<AccessUser[]> {
 export async function listActivity(limit = 200): Promise<ActivityEntry[]> {
   const data = await load();
   return data.activity.slice(0, limit).map((entry) => ({ ...entry }));
+}
+
+export async function getSeenNotifications(email: string): Promise<string[]> {
+  const data = await load();
+  const store = data.seenNotifications ?? {};
+  return [...(store[normalizeEmail(email)] ?? [])];
+}
+
+export async function markNotificationsSeen(email: string, ids: string[]): Promise<void> {
+  const key = normalizeEmail(email);
+  const clean = ids.filter(
+    (id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 200,
+  );
+  if (!key || clean.length === 0) return;
+  const unique = [...new Set(clean)].slice(-SEEN_NOTIFICATIONS_LIMIT);
+  await mutate((data) => {
+    const store = (data.seenNotifications ??= {});
+    const current = store[key] ?? [];
+    const merged = [...current.filter((id) => !unique.includes(id)), ...unique];
+    store[key] = merged.slice(-SEEN_NOTIFICATIONS_LIMIT);
+  });
 }
 
 export async function addUser(

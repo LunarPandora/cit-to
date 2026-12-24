@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { getSessionAccess, logActivity, ownsAlias } from '@/lib/access';
 import { parseAliasInput } from '@/lib/alias';
 import { isSameOrigin, jsonError, noOriginResponse } from '@/lib/http';
+import { rateLimit } from '@/lib/rate-limit';
 import { getRepository } from '@/lib/repo';
 import { getSession } from '@/lib/session';
 
@@ -28,6 +29,9 @@ export async function PATCH(request: Request, context: Context) {
 
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
+
+  const limited = rateLimit(request, 'urls-write', 60, 60, session.email);
+  if (limited) return limited;
 
   const id = await resolveId(context);
   if (!id) return NextResponse.json({ error: 'Unknown short link.' }, { status: 400 });
@@ -63,6 +67,9 @@ export async function DELETE(request: Request, context: Context) {
 
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
+
+  const limited = rateLimit(request, 'urls-write', 60, 60, session.email);
+  if (limited) return limited;
 
   const id = await resolveId(context);
   if (!id) return NextResponse.json({ error: 'Unknown short link.' }, { status: 400 });

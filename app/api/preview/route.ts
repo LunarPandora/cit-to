@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { getSessionAccess } from '@/lib/access';
 import { destinationHost } from '@/lib/link-preview-shared';
 import { getLinkPreview } from '@/lib/link-preview';
+import { rateLimit } from '@/lib/rate-limit';
 import { getSession } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -19,6 +20,9 @@ export async function GET(request: Request) {
       { status: 403 },
     );
   }
+
+  const limited = rateLimit(request, 'preview', 60, 60, session.email);
+  if (limited) return limited;
 
   const url = new URL(request.url);
   const target = (url.searchParams.get('url') ?? '').trim();

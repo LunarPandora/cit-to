@@ -1,11 +1,26 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { refreshApiToken } from '@/lib/api';
 import { APP_ORIGIN } from '@/lib/env';
 import { publicOrigin } from '@/lib/redirect';
-import { SESSION_COOKIE, SESSION_HINT_COOKIE, openSession } from '@/lib/session-token';
+import {
+  SESSION_COOKIE,
+  SESSION_HINT_COOKIE,
+  SESSION_MAX_AGE_SECONDS,
+  SESSION_RENEW_AFTER_SECONDS,
+  openSession,
+  sealSession,
+  type SessionUser,
+} from '@/lib/session-token';
 
 export const config = {
   matcher: ['/dashboard/:path*', '/login'],
+};
+
+const RENEW_RETRY_GAP_MS = 2 * 60 * 1000;
+
+const globalState = globalThis as unknown as {
+  __citRenewGuard?: { key: string; at: number };
 };
 
 function clearHint(response: NextResponse): void {
@@ -18,12 +33,50 @@ function clearHint(response: NextResponse): void {
   });
 }
 
+function cookieOptions() {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax' as const,
+    path: '/',
+    maxAge: SESSION_MAX_AGE_SECONDS,
+  };
+}
+
+async function withRenewedSession(session: SessionUser): Promise<string | null> {
+  // If the API is down, do not add a timeout to every dashboard request.
+  const guard = globalState.__citRenewGuard;
+  const key = `${session.sub}:${session.iat ?? 0}`;
+  const now = Date.now();
+  if (guard && guard.key === key && now - guard.at < RENEW_RETRY_GAP_MS) return null;
+  globalState.__citRenewGuard = { key, at: now };
+
+  const token = await refreshApiToken(session.apiToken!);
+  if (!token) return null;
+  return sealSession({ ...session, apiToken: token });
+}
+
 export async function middleware(request: NextRequest) {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   const hint = request.cookies.get(SESSION_HINT_COOKIE)?.value;
   const session = token ? await openSession(token) : null;
 
-  if (session) return NextResponse.next();
+  if (session) {
+    const response = NextResponse.next();
+    const issuedAt = session.iat;
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const due =
+      Boolean(session.apiToken) &&
+      session.provider !== 'demo' &&
+      typeof issuedAt === 'number' &&
+      nowSeconds - issuedAt >= SESSION_RENEW_AFTER_SECONDS;
+
+    if (due) {
+      const sealed = await withRenewedSession(session);
+      if (sealed) response.cookies.set(SESSION_COOKIE, sealed, cookieOptions());
+    }
+    return response;
+  }
 
   const isLogin = request.nextUrl.pathname === '/login';
   const loginQuery = new URLSearchParams(isLogin ? request.nextUrl.search : '');

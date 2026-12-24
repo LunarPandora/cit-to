@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { getSessionAccess, setUserRole } from '@/lib/access';
 import { isSameOrigin, jsonError, noOriginResponse, readJsonBody } from '@/lib/http';
+import { rateLimit } from '@/lib/rate-limit';
 import { getSession } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -20,6 +21,9 @@ export async function PATCH(request: Request, context: Context) {
   try {
     const access = await getSessionAccess(session);
     if (!access.admin) return NextResponse.json({ error: 'Admin access is required.' }, { status: 403 });
+
+    const limited = rateLimit(request, 'admin-write', 30, 60, session.email);
+    if (limited) return limited;
 
     const user = await setUserRole(session, decodeURIComponent(email), String(body.role ?? ''));
     return NextResponse.json({ ok: true, user });

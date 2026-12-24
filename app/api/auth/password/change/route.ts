@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { changePassword } from '@/lib/api';
 import { isSameOrigin, jsonError, noOriginResponse, readJsonBody } from '@/lib/http';
+import { rateLimit } from '@/lib/rate-limit';
 import { endSession, getSession } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,9 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
+
+  const limited = rateLimit(request, 'auth:change', 10, 900, session.email);
+  if (limited) return limited;
 
   const body = await readJsonBody(request);
   const currentPassword = String(body.current_password ?? '');
