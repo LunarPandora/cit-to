@@ -120,7 +120,10 @@ Sessions are sealed with `EncryptJWT` in `lib/session-token.ts`, keyed by
 SHA-256 of `AUTH_SECRET`, stored in the `cit_session` cookie (httpOnly, `lax`,
 8 hours, `secure` in production) and reopened by both `middleware.ts` and
 server components. `middleware.ts` only matches `/dashboard/:path*` and redirects
-to `/login?next=…`; each page re-checks the session before rendering.
+to `/login?next=…` (plus `expired=1` when a session cookie was present but no
+longer valid); each page re-checks the session before rendering. When `expired=1`
+is set, the login page opens a modal that says the user was signed out after
+being inactive too long.
 
 ### Roles and approvals
 

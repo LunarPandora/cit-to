@@ -85,6 +85,8 @@ export function LoginCard({
   const [busy, setBusy] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
 
+  const [expiredOpen, setExpiredOpen] = useState(expired);
+
   const [resetOpen, setResetOpen] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
   const [resetBusy, setResetBusy] = useState(false);
@@ -224,12 +226,6 @@ export function LoginCard({
             Use your Calvin Google account, or the password on your legacy account.
           </p>
 
-          {expired ? (
-            <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13.5px] leading-relaxed text-amber-800">
-              Your session expired. Sign in again to continue.
-            </p>
-          ) : null}
-
           {changed ? (
             <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[13.5px] leading-relaxed text-emerald-800">
               Password updated. Sign in with your new password.
@@ -362,6 +358,22 @@ export function LoginCard({
 
         </div>
       </section>
+
+      <Modal
+        open={expiredOpen}
+        onOpenChange={setExpiredOpen}
+        title="You were signed out"
+        description="You were inactive for too long, so we ended your session to keep your account safe."
+        footer={
+          <button type="button" onClick={() => setExpiredOpen(false)} className={primaryButtonClass}>
+            Sign in again
+          </button>
+        }
+      >
+        <p className="text-[14px] leading-relaxed text-ink-soft">
+          Sign in again to continue where you left off.
+        </p>
+      </Modal>
 
       <Modal
         open={resetOpen}
