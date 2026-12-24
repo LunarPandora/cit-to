@@ -216,6 +216,16 @@ export function NotificationBell({
               })}
             </ul>
           )}
+
+          <div className="border-t border-line bg-canvas/40 px-4 py-2.5 text-center">
+            <Link
+              href="/dashboard/notifications"
+              onClick={() => setOpen(false)}
+              className="text-[12.5px] font-medium text-brand-700 underline-offset-2 hover:underline"
+            >
+              View all notifications
+            </Link>
+          </div>
         </div>
       ) : null}
     </div>

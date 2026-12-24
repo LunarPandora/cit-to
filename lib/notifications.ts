@@ -42,7 +42,9 @@ function daysUntil(day: string, today: string): number {
 export async function buildNotificationFeed(
   session: SessionUser,
   access: SessionAccess,
+  options: { maxItems?: number } = {},
 ): Promise<NotificationFeed> {
+  const maxItems = Math.max(0, Math.floor(options.maxItems ?? MAX_ITEMS));
   const items: NotificationItem[] = [];
   const today = dayKey();
   const soon = shiftDay(today, EXPIRING_DAYS);
@@ -108,7 +110,7 @@ export async function buildNotificationFeed(
   );
 
   const seen = new Set(await getSeenNotifications(session.email).catch(() => [] as string[]));
-  const limited = items.slice(0, MAX_ITEMS).map((item) => ({
+  const limited = items.slice(0, maxItems).map((item) => ({
     ...item,
     unread: !seen.has(item.id),
   }));

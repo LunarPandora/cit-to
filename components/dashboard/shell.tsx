@@ -1,6 +1,6 @@
 'use client';
 
-import { LayoutList, ShieldCheck, UserRound } from 'lucide-react';
+import { Bell, LayoutList, ShieldCheck, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -15,6 +15,7 @@ import { PageTransition } from './page-transition';
 
 const NAV = [
   { href: '/dashboard', label: 'Short links', icon: LayoutList },
+  { href: '/dashboard/notifications', label: 'Notifications', icon: Bell },
   { href: '/dashboard/profile', label: 'Profile', icon: UserRound },
 ];
 
@@ -40,6 +41,7 @@ export function DashboardShell({
 
   const isActive = (href: string) =>
     href === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(href);
+
 
   return (
     <div className="min-h-dvh lg:flex">

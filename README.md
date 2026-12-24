@@ -152,6 +152,13 @@ per feed request. Local and private hosts are skipped, and an uncheckable link
 is never reported broken. Read state is per user in the access store (the last
 500 notification ids); `POST /api/notifications/read` marks items read.
 
+The bell has a "View all notifications" link, and the sidebar has a
+Notifications entry. Both open `/dashboard/notifications`, which lists up to 500
+notifications with a search bar (title and detail), a type filter (approvals,
+expiring links, broken destinations), a read-state filter (all, unread, read),
+page size (10, 25 or 50), pagination and a "Mark all read" button. The list
+state lives in the URL (`q`, `kind`, `filter`, `per`, `page`).
+
 ### Roles and approvals
 
 Every signed-in email has one cit.to role, kept in `lib/access.ts`:
