@@ -2,6 +2,8 @@ import { cookies } from 'next/headers';
 
 import {
   SESSION_COOKIE,
+  SESSION_HINT_COOKIE,
+  SESSION_HINT_MAX_AGE_SECONDS,
   SESSION_MAX_AGE_SECONDS,
   openSession,
   sealSession,
@@ -24,11 +26,25 @@ export async function startSession(user: SessionUser): Promise<void> {
     path: '/',
     maxAge: SESSION_MAX_AGE_SECONDS,
   });
+  store.set(SESSION_HINT_COOKIE, '1', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: SESSION_HINT_MAX_AGE_SECONDS,
+  });
 }
 
 export async function endSession(): Promise<void> {
   const store = await cookies();
   store.set(SESSION_COOKIE, '', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 0,
+  });
+  store.set(SESSION_HINT_COOKIE, '', {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',

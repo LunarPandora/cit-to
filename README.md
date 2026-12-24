@@ -119,11 +119,14 @@ JSON by `jsonError()` in `lib/http.ts`, so route handlers stay short.
 Sessions are sealed with `EncryptJWT` in `lib/session-token.ts`, keyed by
 SHA-256 of `AUTH_SECRET`, stored in the `cit_session` cookie (httpOnly, `lax`,
 8 hours, `secure` in production) and reopened by both `middleware.ts` and
-server components. `middleware.ts` only matches `/dashboard/:path*` and redirects
-to `/login?next=…` (plus `expired=1` when a session cookie was present but no
-longer valid); each page re-checks the session before rendering. When `expired=1`
-is set, the login page opens a modal that says the user was signed out after
-being inactive too long.
+server components. A session also sets `cit_session_hint`, a small httpOnly
+marker cookie that lasts 30 days and holds no user data. `middleware.ts` matches
+`/dashboard/:path*` and `/login`. It redirects to `/login?next=…`, and adds
+`expired=1` when the session cookie is present but invalid, or when the hint
+cookie shows that a session existed and was dropped by the browser. The hint is
+cleared when it is used or on sign-out. Each page re-checks the session before
+rendering. When `expired=1` is set, the login page opens a modal that says the
+user was signed out after being inactive too long.
 
 ### Roles and approvals
 

@@ -4,6 +4,10 @@ import { AUTH_SECRET } from './env';
 
 export const SESSION_COOKIE = 'cit_session';
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 8;
+/** Non-secret marker that outlives the session cookie. It lets the app tell a
+ *  dropped session cookie apart from a first visit. */
+export const SESSION_HINT_COOKIE = 'cit_session_hint';
+export const SESSION_HINT_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 export type AuthProvider = 'google' | 'password' | 'demo';
 

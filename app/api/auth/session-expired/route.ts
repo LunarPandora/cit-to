@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { APP_ORIGIN } from '@/lib/env';
 import { publicOrigin } from '@/lib/redirect';
-import { SESSION_COOKIE } from '@/lib/session-token';
+import { SESSION_COOKIE, SESSION_HINT_COOKIE } from '@/lib/session-token';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,12 +17,14 @@ export function GET(request: Request) {
     status: 307,
     headers: { 'Cache-Control': 'no-store' },
   });
-  response.cookies.set(SESSION_COOKIE, '', {
+  const clear = {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    sameSite: 'lax' as const,
     path: '/',
     maxAge: 0,
-  });
+  };
+  response.cookies.set(SESSION_COOKIE, '', clear);
+  response.cookies.set(SESSION_HINT_COOKIE, '', clear);
   return response;
 }
