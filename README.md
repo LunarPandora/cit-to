@@ -156,8 +156,10 @@ The bell has a "View all notifications" link, and the sidebar has a
 Notifications entry. Both open `/dashboard/notifications`, which lists up to 500
 notifications with a search bar (title and detail), a type filter (approvals,
 expiring links, broken destinations), a read-state filter (all, unread, read),
-page size (10, 25 or 50), pagination and a "Mark all read" button. The list
-state lives in the URL (`q`, `kind`, `filter`, `per`, `page`).
+page size (10, 25 or 50), pagination and a "Mark all read" button. The unread
+count and the "Mark all read" button follow the active filters: the count shows
+unread matches and the button marks every unread match, across all pages. The
+list state lives in the URL (`q`, `kind`, `filter`, `per`, `page`).
 
 ### Roles and approvals
 

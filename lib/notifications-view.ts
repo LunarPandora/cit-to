@@ -69,6 +69,8 @@ export function applyNotificationsQuery(items: NotificationItem[], query: Notifi
     total,
     totalPages,
     page,
+    /** Unread items that match the active filters, on every page. */
+    unreadIds: filtered.filter((item) => item.unread).map((item) => item.id),
   };
 }
 

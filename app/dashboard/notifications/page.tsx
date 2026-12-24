@@ -50,7 +50,7 @@ export default async function NotificationsPage({
 
   const all = items ?? [];
   const view = applyNotificationsQuery(all, query);
-  const unreadIds = all.filter((item) => item.unread).map((item) => item.id);
+  const unreadIds = view.unreadIds;
 
   return (
     <div className="space-y-6">

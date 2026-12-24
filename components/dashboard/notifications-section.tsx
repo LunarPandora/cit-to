@@ -18,6 +18,7 @@ import { cn } from '@/lib/cn';
 import type { NotificationItem, NotificationKind } from '@/lib/notifications-shared';
 import {
   KIND_LABEL,
+  NOTIFICATION_PAGE_LIMIT,
   NOTIFICATION_PER_OPTIONS,
   notificationsHref,
   type NotificationFilter,
@@ -257,7 +258,7 @@ export function NotificationsSection({
       {unreadCount > 0 ? (
         <p className={metaLabelClass}>
           {unreadCount.toLocaleString('en-GB')} unread
-          {capped ? ' (showing the newest ' + unreadIds.length + ')' : ''}
+          {capped ? ` (newest ${NOTIFICATION_PAGE_LIMIT} notifications only)` : ''}
         </p>
       ) : null}
 
