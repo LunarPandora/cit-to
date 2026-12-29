@@ -23,6 +23,7 @@ import {
 import { toast } from 'sonner';
 
 import { LinkPreview } from '@/components/ui/link-preview';
+import { UserAvatar } from '@/components/ui/user-avatar';
 import { cn } from '@/lib/cn';
 import { formatDate, validity } from '@/lib/date';
 import {
@@ -196,13 +197,11 @@ export function AliasesSection({
   total,
   query,
   canManage,
-  restricted,
 }: {
   rows: AliasRow[];
   total: number;
   query: TableQuery;
   canManage: boolean;
-  restricted: boolean;
 }) {
   const router = useRouter();
   const [search, setSearch] = useState(query.q);
@@ -289,7 +288,7 @@ export function AliasesSection({
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder={restricted ? 'Search alias' : 'Search alias or destination'}
+              placeholder="Search alias or destination"
               aria-label="Search short links"
               className={cn(controlClass, 'pl-9 pr-8')}
             />
@@ -451,16 +450,17 @@ export function AliasesSection({
         ) : (
           <>
             <div className="hidden md:block">
-              <table className="w-full min-w-[760px] table-fixed text-left">
+              <table className="w-full min-w-[900px] table-fixed text-left">
                 <colgroup>
                   {canManage ? <col className="w-[40px]" /> : null}
-                  <col className={restricted ? 'w-[32%]' : 'w-[20%]'} />
-                  {restricted ? null : <col />}
+                  <col className="w-[20%]" />
+                  <col className="w-[176px]" />
+                  <col />
                   <col className="w-[104px]" />
                   <col className="w-[104px]" />
-                  {restricted ? null : <col className="w-[76px]" />}
+                  <col className="w-[76px]" />
                   <col className="w-[104px]" />
-                  {restricted ? null : <col className="w-[116px]" />}
+                  {canManage ? <col className="w-[116px]" /> : null}
                 </colgroup>
                 <thead className="border-b border-line bg-canvas/60">
                   <tr className={metaLabelClass}>
@@ -478,22 +478,19 @@ export function AliasesSection({
                     <th className="px-4 py-2.5 font-semibold">
                       <SortHeader column="alias" label="Short URL" query={query} />
                     </th>
-                    {restricted ? null : (
-                      <th className="px-4 py-2.5 font-semibold">
-                        <SortHeader column="value" label="Destination" query={query} />
-                      </th>
-                    )}
+                    <th className="px-4 py-2.5 font-semibold">Author</th>
+                    <th className="px-4 py-2.5 font-semibold">
+                      <SortHeader column="value" label="Destination" query={query} />
+                    </th>
                     <th className="px-4 py-2.5 font-semibold">
                       <SortHeader column="start_date" label="Starts" query={query} />
                     </th>
                     <th className="px-4 py-2.5 font-semibold">
                       <SortHeader column="end_date" label="Expires" query={query} />
                     </th>
-                    {restricted ? null : (
-                      <th className="px-4 py-2.5 text-right font-semibold">
-                        <SortHeader column="hits" label="Hits 30d" query={query} align="right" />
-                      </th>
-                    )}
+                    <th className="px-4 py-2.5 text-right font-semibold">
+                      <SortHeader column="hits" label="Hits 30d" query={query} align="right" />
+                    </th>
                     <th className="px-4 py-2.5 font-semibold">Status</th>
                     {canManage ? <th className="px-3 py-2.5" /> : null}
                   </tr>
@@ -538,18 +535,33 @@ export function AliasesSection({
                           ) : null}
                         </div>
                       </td>
-                      {restricted ? null : (
-                        <td className="px-4 py-3">
-                          <div className="flex min-w-0 items-center gap-1">
-                            <div className="min-w-0 flex-1">
-                              <LinkPreview value={row.value} />
-                            </div>
-                            <span className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                              <CopyButton value={row.value} />
+                      <td className="px-4 py-3">
+                        {row.author ? (
+                          <div className="flex min-w-0 items-center gap-2">
+                            <UserAvatar
+                              name={row.author.name}
+                              email={row.author.email ?? undefined}
+                              picture={row.author.picture}
+                              className="size-6 text-[10px]"
+                            />
+                            <span className="truncate text-[12.5px] text-ink" title={row.author.name}>
+                              {row.author.name}
                             </span>
                           </div>
-                        </td>
-                      )}
+                        ) : (
+                          <span className="text-ink-soft/35">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex min-w-0 items-center gap-1">
+                          <div className="min-w-0 flex-1">
+                            <LinkPreview value={row.value} />
+                          </div>
+                          <span className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                            <CopyButton value={row.value} />
+                          </span>
+                        </div>
+                      </td>
                       <td className="tnum whitespace-nowrap px-4 py-3 text-[12.5px] text-ink-soft">
                         {row.start_date ? (
                           formatDate(row.start_date)
@@ -564,15 +576,13 @@ export function AliasesSection({
                           <span className="text-ink-soft/35">—</span>
                         )}
                       </td>
-                      {restricted ? null : (
-                        <td className="tnum whitespace-nowrap px-4 py-3 text-right text-[13px] text-ink">
-                          {row.hits_30d > 0 ? (
-                            row.hits_30d.toLocaleString('en-GB')
-                          ) : (
-                            <span className="text-ink-soft/35">—</span>
-                          )}
-                        </td>
-                      )}
+                      <td className="tnum whitespace-nowrap px-4 py-3 text-right text-[13px] text-ink">
+                        {row.hits_30d > 0 ? (
+                          row.hits_30d.toLocaleString('en-GB')
+                        ) : (
+                          <span className="text-ink-soft/35">—</span>
+                        )}
+                      </td>
                       <td className="whitespace-nowrap px-4 py-3">
                         <StatusBadge alias={row} />
                       </td>
@@ -636,24 +646,31 @@ export function AliasesSection({
                             <span className="text-ink-soft/60">cit.to/</span>
                             <span className="font-medium text-ink">{row.alias}</span>
                           </p>
-                          {restricted ? null : (
-                            <div className="mt-1.5">
-                              <LinkPreview value={row.value} />
-                            </div>
-                          )}
+                          <div className="mt-1.5">
+                            <LinkPreview value={row.value} />
+                          </div>
                         </div>
                         <StatusBadge alias={row} />
                       </div>
                       <div className="mt-2.5 flex items-center justify-between gap-2">
                         <div className="min-w-0">
+                          {row.author ? (
+                            <p className="mb-0.5 flex min-w-0 items-center gap-1.5 text-[12px] text-ink-soft/80">
+                              <UserAvatar
+                                name={row.author.name}
+                                email={row.author.email ?? undefined}
+                                picture={row.author.picture}
+                                className="size-5 text-[9px]"
+                              />
+                              <span className="truncate">{row.author.name}</span>
+                            </p>
+                          ) : null}
                           <p className="tnum text-[12px] text-ink-soft/80">
                             {formatDate(row.start_date)} → {formatDate(row.end_date)}
                           </p>
-                          {restricted ? null : (
-                            <p className="tnum mt-0.5 text-[12px] text-ink-soft/80">
-                              {row.hits_30d.toLocaleString('en-GB')} hits · 30d
-                            </p>
-                          )}
+                          <p className="tnum mt-0.5 text-[12px] text-ink-soft/80">
+                            {row.hits_30d.toLocaleString('en-GB')} hits · 30d
+                          </p>
                         </div>
                         {canManage ? (
                           <div className="flex shrink-0 items-center gap-0.5">

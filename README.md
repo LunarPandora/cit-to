@@ -21,7 +21,7 @@ The app ships with two data sources:
 | `/` | Not found. There is no public landing page; the root URL shows the animated 404 view. |
 | `/home` | Permanent redirect to `/dashboard` (legacy URL). |
 | `/login` | Sign-in with Google SSO, email + password, or the demo account. |
-| `/dashboard` | Signed-in overview: link table with destination previews, range totals, top links and traffic breakdowns, search and status filter, bulk expiry/QR/delete actions, copy short link, create/edit/delete dialogs. |
+| `/dashboard` | Signed-in overview: link table with destination previews, author name and profile photo (when available), range totals, top links and traffic breakdowns, search and status filter, bulk expiry/QR/delete actions, copy short link, create/edit/delete dialogs. |
 | `/dashboard/[alias]` | Per-alias detail with daily hits, channels, referrers, device type, operating system, browser and country. |
 | `/dashboard/profile` | Profile details, password change and QR code style settings. |
 | `/dashboard/admin` | Admin only: user list (add user, approve, change role) and activity log. |
@@ -177,7 +177,7 @@ Every signed-in email has one cit.to role, kept in `lib/access.ts`:
 | --- | --- |
 | `admin` | Everything below, plus `/dashboard/admin` (add users, approve users, change roles, read the activity log) and deleting any link. |
 | `standard` | Add links, edit any existing link, delete only links they added, see traffic, stats and CSV export. |
-| `pending` | Sign in and see only the link list (alias, start date, expiry date, status). Destination, traffic, QR, stats, actions and CSV export are hidden. |
+| `pending` | Sign in and see every link with author, destination, dates, traffic and the traffic overview (read only). Adding, editing, deleting, QR codes and CSV export stay locked until approval. |
 
 A Calvin Google account that is not in the registry yet becomes `pending` on its
 first sign-in. An admin approves it from `/dashboard/admin`, or adds the email
@@ -265,7 +265,7 @@ stored.
 | `POST /api/notifications/read` | Mark notification ids as read for the signed-in user. |
 | `POST /api/auth/password/change` | Change password via the legacy API. |
 | `POST /api/auth/password/request` | Request a password reset. |
-| `GET/POST /api/urls` | List and create short links (pending accounts get alias, dates only on GET and 403 on POST). |
+| `GET/POST /api/urls` | List and create short links (all signed-in users get the full list on GET; pending accounts get 403 on POST). |
 | `PATCH/DELETE /api/urls/[id]` | Update or delete one short link (delete: own links for standard users, any link for admins). |
 | `GET/POST /api/admin/users` | Admin only: list users, add a user. |
 | `PATCH /api/admin/users/[email]` | Admin only: approve a user or change their role. |

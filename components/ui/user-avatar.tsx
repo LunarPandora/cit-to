@@ -25,6 +25,9 @@ export function UserAvatar({
 }) {
   const [failed, setFailed] = useState(false);
   const src = picture && !failed ? picture : null;
+  const tokens = (className ?? '').split(/\s+/).filter(Boolean);
+  const hasSize = tokens.some((token) => token.startsWith('size-'));
+  const hasTextSize = tokens.some((token) => token.startsWith('text-['));
 
   if (src) {
     return (
@@ -36,7 +39,11 @@ export function UserAvatar({
         loading="lazy"
         decoding="async"
         onError={() => setFailed(true)}
-        className={cn('size-8 shrink-0 rounded-full bg-canvas object-cover', className)}
+        className={cn(
+          'shrink-0 rounded-full bg-canvas object-cover',
+          !hasSize && 'size-8',
+          className,
+        )}
       />
     );
   }
@@ -45,7 +52,9 @@ export function UserAvatar({
     <span
       aria-hidden="true"
       className={cn(
-        'grid size-8 shrink-0 place-items-center rounded-full bg-ink text-[11px] font-medium text-white',
+        'grid shrink-0 place-items-center rounded-full bg-ink font-medium text-white',
+        !hasSize && 'size-8',
+        !hasTextSize && 'text-[11px]',
         className,
       )}
     >

@@ -14,21 +14,9 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: 'Not signed in.' }, { status: 401 });
 
   try {
-    const access = await getSessionAccess(session);
+    await getSessionAccess(session);
     const repository = await getRepository(session);
     const aliases = await repository.list();
-
-    if (!access.approved) {
-      // Pending accounts only see the alias, dates and status.
-      return NextResponse.json({
-        aliases: aliases.map(({ alias, start_date, end_date }) => ({
-          alias,
-          start_date,
-          end_date,
-        })),
-      });
-    }
-
     return NextResponse.json({ aliases });
   } catch (error) {
     return jsonError(error);

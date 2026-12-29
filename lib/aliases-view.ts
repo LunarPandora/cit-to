@@ -1,12 +1,19 @@
 import { dayKey, shiftDay, validity } from './date';
 import type { Alias } from './repo/types';
 
+export type AliasAuthor = {
+  name: string;
+  email?: string | null;
+  picture: string | null;
+};
+
 export type AliasRow = Alias & {
   hits_7d: number;
   hits_30d: number;
   hits_total: number;
   last_hit_day: string | null;
   can_delete?: boolean;
+  author?: AliasAuthor | null;
 };
 
 export type SortKey = 'alias' | 'value' | 'start_date' | 'end_date' | 'hits';
@@ -78,30 +85,20 @@ function compareValues(a: AliasRow, b: AliasRow, key: SortKey): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-export function applyQuery(
-  rows: AliasRow[],
-  query: TableQuery,
-  options: { aliasOnly?: boolean } = {},
-) {
+export function applyQuery(rows: AliasRow[], query: TableQuery) {
   const needle = query.q.toLowerCase();
   const today = dayKey();
   const filtered = rows.filter((row) => {
     if (query.status && !matchesStatus(row, query.status, today)) return false;
     if (!needle) return true;
     return (
-      row.alias.toLowerCase().includes(needle) ||
-      (!options.aliasOnly && row.value.toLowerCase().includes(needle))
+      row.alias.toLowerCase().includes(needle) || row.value.toLowerCase().includes(needle)
     );
   });
 
-  // Unapproved users only see aliases and dates, so do not let them sort by
-  // hidden fields (destination or traffic).
-  const sortKey =
-    options.aliasOnly && (query.sort === 'value' || query.sort === 'hits') ? null : query.sort;
-
-  const sorted = sortKey
+  const sorted = query.sort
     ? [...filtered].sort((a, b) => {
-        const result = compareValues(a, b, sortKey);
+        const result = compareValues(a, b, query.sort as SortKey);
         return query.dir === 'asc' ? result : -result;
       })
     : filtered;

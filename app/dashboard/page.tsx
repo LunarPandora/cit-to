@@ -6,8 +6,13 @@ import { redirect } from 'next/navigation';
 import { AliasesSection } from '@/components/aliases/aliases-section';
 import { PageHeader } from '@/components/dashboard/page-header';
 import { Breakdown } from '@/components/dashboard/traffic-breakdown';
-import { getSessionAccess, ownsAlias } from '@/lib/access';
-import { applyQuery, parseQuery, type AliasRow } from '@/lib/aliases-view';
+import { getSessionAccess, listUsers, ownsAlias } from '@/lib/access';
+import {
+  applyQuery,
+  parseQuery,
+  type AliasAuthor,
+  type AliasRow,
+} from '@/lib/aliases-view';
 import { dayKey, formatDate, resolveRange, validity } from '@/lib/date';
 import { isDemoSource } from '@/lib/env';
 import { getRepository } from '@/lib/repo';
@@ -50,48 +55,26 @@ export default async function DashboardPage({
   let overview: TrafficOverview | null = null;
   let loadError: string | null = null;
   let unauthorized = false;
+  let users: Awaited<ReturnType<typeof listUsers>> = [];
 
   try {
     const repository = await getRepository(session);
     rows = await repository.list();
+    users = await listUsers().catch(() => []);
 
-    if (restricted) {
-      // Pending accounts only see the alias, dates and status. Strip the rest
-      // before the rows reach the client payload.
-      rows = rows.map(
-        (row) =>
-          ({
-            id: row.id,
-            alias: row.alias,
-            value: '',
-            start_date: row.start_date,
-            end_date: row.end_date,
-            description: null,
-            created_by: null,
-            created_at: '',
-            updated_at: '',
-            hits_7d: 0,
-            hits_30d: 0,
-            hits_total: 0,
-            last_hit_day: null,
-            can_delete: false,
-          }) as AliasRow,
-      );
-    } else {
-      const traffic = await repository.traffic();
-      const byAlias = new Map(traffic.map((entry) => [entry.alias.toLowerCase(), entry]));
-      overview = await repository.trafficOverview(range).catch(() => null);
-      rows = rows.map((row) => {
-        const entry = byAlias.get(row.alias.toLowerCase());
-        return Object.assign(row, {
-          hits_7d: entry?.hits_7d ?? 0,
-          hits_30d: entry?.hits_30d ?? 0,
-          hits_total: entry?.hits_total ?? 0,
-          last_hit_day: entry?.last_hit_day ?? null,
-          can_delete: access.admin || ownsAlias(row, session),
-        }) as AliasRow;
-      });
-    }
+    const traffic = await repository.traffic();
+    const byAlias = new Map(traffic.map((entry) => [entry.alias.toLowerCase(), entry]));
+    overview = await repository.trafficOverview(range).catch(() => null);
+    rows = rows.map((row) => {
+      const entry = byAlias.get(row.alias.toLowerCase());
+      return Object.assign(row, {
+        hits_7d: entry?.hits_7d ?? 0,
+        hits_30d: entry?.hits_30d ?? 0,
+        hits_total: entry?.hits_total ?? 0,
+        last_hit_day: entry?.last_hit_day ?? null,
+        can_delete: access.admin || ownsAlias(row, session),
+      }) as AliasRow;
+    });
   } catch (error) {
     if (error instanceof UnauthorizedError) {
       unauthorized = true;
@@ -102,26 +85,40 @@ export default async function DashboardPage({
 
   if (unauthorized) redirect('/api/auth/session-expired');
 
-  const view = applyQuery(rows as AliasRow[], query, { aliasOnly: restricted });
+  const usersByEmail = new Map(users.map((user) => [user.email.toLowerCase(), user]));
+  const usersByName = new Map(
+    users
+      .filter((user) => user.name.trim())
+      .map((user) => [user.name.trim().toLowerCase(), user] as const),
+  );
+  function authorFor(createdBy: string | null): AliasAuthor | null {
+    const raw = (createdBy ?? '').trim();
+    if (!raw) return null;
+    const key = raw.toLowerCase();
+    const user = usersByEmail.get(key) ?? usersByName.get(key);
+    if (user) {
+      return { name: user.name.trim() || user.email, email: user.email, picture: user.picture };
+    }
+    return { name: raw, email: raw.includes('@') ? raw : null, picture: null };
+  }
+
+  const rowsWithAuthors = (rows as AliasRow[]).map((row) => ({
+    ...row,
+    author: authorFor(row.created_by),
+  }));
+  const view = applyQuery(rowsWithAuthors, query);
   const live = rows.filter((row) => ['active', 'always'].includes(validity(row))).length;
   const scheduled = rows.filter((row) => validity(row) === 'scheduled').length;
   const expired = rows.filter((row) => validity(row) === 'expired').length;
 
-  const stats = restricted
-    ? [
-        { label: 'Total', value: rows.length, hint: 'in workspace' },
-        { label: 'Live', value: live, hint: 'resolving now' },
-        { label: 'Scheduled', value: scheduled, hint: 'start later' },
-        { label: 'Expired', value: expired, hint: 'retired' },
-      ]
-    : [
-        { label: 'Total', value: rows.length, hint: 'in workspace' },
-        { label: 'Live', value: live, hint: 'resolving now' },
-        { label: 'Scheduled', value: scheduled, hint: 'start later' },
-        { label: 'Expired', value: expired, hint: 'retired' },
-        { label: 'Hits · range', value: overview?.hits ?? 0, hint: 'redirects' },
-        { label: 'QR · range', value: overview?.qr_downloads ?? 0, hint: 'downloads' },
-      ];
+  const stats = [
+    { label: 'Total', value: rows.length, hint: 'in workspace' },
+    { label: 'Live', value: live, hint: 'resolving now' },
+    { label: 'Scheduled', value: scheduled, hint: 'start later' },
+    { label: 'Expired', value: expired, hint: 'retired' },
+    { label: 'Hits · range', value: overview?.hits ?? 0, hint: 'redirects' },
+    { label: 'QR · range', value: overview?.qr_downloads ?? 0, hint: 'downloads' },
+  ];
 
   return (
     <div className="space-y-6">
@@ -130,8 +127,8 @@ export default async function DashboardPage({
         title="Short links"
         description={
           restricted
-            ? 'Your account is waiting for admin approval. You can see every alias, its start date, expiry date and status. The destination, traffic and actions unlock after approval.'
-            : 'Every alias on cit.to, with the dates that decide when it works and the traffic it is still pulling. Search, edit or retire a link without touching the flyer it was printed on.'
+            ? 'Your account is waiting for admin approval. You can see every link, its destination, author, dates and traffic. Adding, editing, deleting, QR codes and CSV export unlock after approval.'
+            : 'Every alias on cit.to, with the author, the dates that decide when it works and the traffic it is still pulling. Search, edit or retire a link without touching the flyer it was printed on.'
         }
         actions={
           restricted ? undefined : (
@@ -146,7 +143,7 @@ export default async function DashboardPage({
         }
       />
 
-      {!restricted && overview ? (
+      {overview ? (
         <section aria-label="Traffic overview" className="space-y-3">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -243,9 +240,7 @@ export default async function DashboardPage({
 
       <section
         aria-label="Link summary"
-        className={`grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-card ${
-          restricted ? 'sm:grid-cols-4' : 'sm:grid-cols-3 lg:grid-cols-6'
-        }`}
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-card sm:grid-cols-3 lg:grid-cols-6"
       >
         {stats.map((stat) => (
           <div key={stat.label} className="bg-surface px-4 py-3.5">
@@ -265,8 +260,8 @@ export default async function DashboardPage({
           <Info className="mt-0.5 size-3.5 shrink-0" />
           <span>
             <span className="font-medium">Pending approval.</span> An admin must approve your account
-            before you can add, edit or delete links, download traffic or export CSV. You can only
-            view the link list, dates and status.
+            before you can add, edit or delete links, download QR codes, download traffic or export
+            CSV. You can view every link, author, destination, dates and traffic.
           </span>
         </p>
       ) : null}
@@ -298,7 +293,6 @@ export default async function DashboardPage({
           total={view.total}
           query={{ ...query, page: view.page }}
           canManage={!restricted}
-          restricted={restricted}
         />
       )}
     </div>
