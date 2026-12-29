@@ -182,6 +182,9 @@ Every signed-in email has one cit.to role, kept in `lib/access.ts`:
 A Calvin Google account that is not in the registry yet becomes `pending` on its
 first sign-in. An admin approves it from `/dashboard/admin`, or adds the email
 before the first sign-in. Emails in `ADMIN_EMAILS` always have the admin role.
+Pending users see a fixed guest ribbon on every dashboard page. It tells them to
+contact IT Infrastructure (`it@calvin.ac.id`) to approve their cit.to account,
+with a mail link that fills in their email address.
 
 In demo mode the registry lives in memory (seeded with `admin@calvin.ac.id`,
 `demo@calvin.ac.id` as admins, `staff@calvin.ac.id` as a standard user and

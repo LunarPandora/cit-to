@@ -1,8 +1,9 @@
 'use client';
 
-import { Bell, LayoutList, ShieldCheck, UserRound } from 'lucide-react';
+import { Bell, Info, LayoutList, Mail, ShieldCheck, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 
 import { BrandMark } from '@/components/brand-mark';
 import { SignOutButton } from '@/components/auth/sign-out-button';
@@ -27,6 +28,8 @@ const PROVIDER_LABEL: Record<string, string> = {
   demo: 'Demo session',
 };
 
+const IT_INFRASTRUCTURE_EMAIL = 'it@calvin.ac.id';
+
 export function DashboardShell({
   children,
   user,
@@ -39,14 +42,67 @@ export function DashboardShell({
   const pathname = usePathname();
   const nav = accessRole === 'admin' ? [...NAV, ADMIN_NAV] : NAV;
   const notificationsOpen = pathname.startsWith('/dashboard/notifications');
+  const isPending = accessRole === 'pending';
+  const ribbonRef = useRef<HTMLDivElement>(null);
+  const [ribbonHeight, setRibbonHeight] = useState(0);
+
+  useEffect(() => {
+    if (!isPending || !ribbonRef.current) {
+      setRibbonHeight(0);
+      return;
+    }
+    const ribbon = ribbonRef.current;
+    const update = () => setRibbonHeight(Math.ceil(ribbon.getBoundingClientRect().height));
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(ribbon);
+    return () => observer.disconnect();
+  }, [isPending]);
 
   const isActive = (href: string) =>
     href === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(href);
-
+  const approveHref = `mailto:${IT_INFRASTRUCTURE_EMAIL}?subject=${encodeURIComponent(
+    'cit.to access approval',
+  )}&body=${encodeURIComponent(`Please approve cit.to access for ${user.email}.`)}`;
 
   return (
-    <div className="min-h-dvh lg:flex">
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex">
+    <>
+      {isPending ? (
+        <div
+          ref={ribbonRef}
+          role="status"
+          aria-label="Guest access"
+          className="fixed inset-x-0 top-0 z-50 border-b border-amber-300/90 bg-amber-50 px-4 py-2 text-amber-950 shadow-[0_1px_2px_rgba(60,30,0,0.08)]"
+        >
+          <div className="mx-auto flex max-w-[80rem] flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-center text-[12.5px] font-medium leading-snug">
+            <Info aria-hidden className="size-4 shrink-0 text-amber-700" />
+            <p>
+              <span className="font-semibold">Guest access.</span> Contact IT Infrastructure to
+              approve your cit.to account.
+            </p>
+            <a
+              href={approveHref}
+              className="inline-flex items-center gap-1 font-semibold text-brand-800 underline underline-offset-2 hover:text-brand-900"
+            >
+              <Mail aria-hidden className="size-3.5" />
+              Email IT Infrastructure
+            </a>
+          </div>
+        </div>
+      ) : null}
+
+      <div
+        className="min-h-dvh lg:flex"
+        style={isPending ? { paddingTop: ribbonHeight } : undefined}
+      >
+        <aside
+          className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex"
+          style={
+            isPending
+              ? { top: ribbonHeight, height: `calc(100dvh - ${ribbonHeight}px)` }
+              : undefined
+          }
+        >
         <div className="flex items-center gap-2 px-4 pb-5 pt-5">
           <BrandMark showTagline={false} />
           <NotificationBell align="left" className="ml-auto" quiet={notificationsOpen} />
@@ -100,7 +156,10 @@ export function DashboardShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2.5 lg:hidden">
+        <header
+          className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2.5 lg:hidden"
+          style={isPending ? { top: ribbonHeight } : undefined}
+        >
           <BrandMark showTagline={false} />
           <nav className="flex items-center gap-0.5">
             {nav.map((item) => {
@@ -130,7 +189,8 @@ export function DashboardShell({
             <PageTransition>{children}</PageTransition>
           </div>
         </main>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
