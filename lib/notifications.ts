@@ -92,7 +92,9 @@ export async function buildNotificationFeed(
         const health = cachedDestinationHealth(row.value);
         if (!health || health.ok) continue;
         items.push({
-          id: `broken:${row.alias}:${row.value}:${health.status ?? health.reason ?? 'down'}`,
+          // The id stays the same when the failure reason changes, so one broken
+          // destination does not raise a new alert each time it is checked.
+          id: `broken:${row.alias}:${row.value}`,
           kind: 'broken',
           title: `cit.to/${row.alias} has a broken destination`,
           detail: `${row.value} — ${health.reason ?? 'did not respond'}`,

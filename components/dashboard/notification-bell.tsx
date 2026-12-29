@@ -30,22 +30,24 @@ const EMPTY: NotificationFeed = { items: [], unread: 0 };
 const NOTIFIED_KEY = 'cit_notified_ids';
 const NOTIFIED_MAX = 300;
 
-// Shared by both bells (sidebar and header) and kept in sessionStorage, so a
-// notification toasts once per browser session even when the feed reorders or
-// the page reloads.
+// Shared by both bells (sidebar and header) and kept in localStorage, so a
+// notification toasts once per browser even when the feed reorders or the
+// page reloads or opens in another tab.
 let notifiedCache: Set<string> | null = null;
 
 function notifiedIds(): Set<string> {
-  if (notifiedCache) return notifiedCache;
   const set = new Set<string>();
   try {
-    const raw = window.sessionStorage.getItem(NOTIFIED_KEY);
+    const raw = window.localStorage.getItem(NOTIFIED_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : null;
     if (Array.isArray(parsed)) {
       for (const id of parsed) if (typeof id === 'string') set.add(id);
     }
   } catch {
     // Use the in-memory set when storage is blocked.
+  }
+  if (notifiedCache) {
+    for (const id of notifiedCache) set.add(id);
   }
   notifiedCache = set;
   return set;
@@ -68,7 +70,7 @@ function rememberNotified(ids: string[]): void {
       set.clear();
       for (const id of keep) set.add(id);
     }
-    window.sessionStorage.setItem(NOTIFIED_KEY, JSON.stringify(keep));
+    window.localStorage.setItem(NOTIFIED_KEY, JSON.stringify(keep));
   } catch {
     // Keep the in-memory set when storage is blocked.
   }
@@ -77,15 +79,22 @@ function rememberNotified(ids: string[]): void {
 export function NotificationBell({
   align = 'right',
   className,
+  quiet = false,
 }: {
   align?: 'left' | 'right';
   className?: string;
+  /** No toasts while the notifications page is open. */
+  quiet?: boolean;
 }) {
   const [feed, setFeed] = useState<NotificationFeed>(EMPTY);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const loadedRef = useRef(false);
+  const openRef = useRef(false);
+  const quietRef = useRef(quiet);
+  openRef.current = open;
+  quietRef.current = quiet;
 
   const load = useCallback(async () => {
     try {
@@ -95,7 +104,8 @@ export function NotificationBell({
       if (!data || !Array.isArray(data.items)) return;
 
       // The first load only records what is already there; it does not toast.
-      if (loadedRef.current) {
+      // No toasts while the bell panel or the notifications page is open.
+      if (loadedRef.current && !openRef.current && !quietRef.current) {
         const seen = notifiedIds();
         const fresh = data.items.filter((item) => item.unread && !seen.has(item.id));
         for (const item of fresh.slice(0, 3)) {
@@ -139,7 +149,7 @@ export function NotificationBell({
     };
   }, [open]);
 
-  async function markRead(ids: string[]) {
+  const markRead = useCallback(async (ids: string[]) => {
     if (ids.length === 0) return;
     setBusy(true);
     try {
@@ -160,7 +170,16 @@ export function NotificationBell({
     } finally {
       setBusy(false);
     }
-  }
+  }, []);
+
+  // Opening the panel acknowledges what it shows, so the alert does not come
+  // back. New items that arrive while it is open are acknowledged too.
+  useEffect(() => {
+    if (!open) return;
+    const ids = feed.items.filter((item) => item.unread).map((item) => item.id);
+    if (ids.length === 0) return;
+    void markRead(ids);
+  }, [open, feed, markRead]);
 
   const unreadIds = feed.items.filter((item) => item.unread).map((item) => item.id);
 

@@ -150,8 +150,12 @@ toast for items that arrive during the session. The feed has three kinds:
 Destination checks are cached for 30 minutes and run in the background, up to 8
 per feed request. Local and private hosts are skipped, and an uncheckable link
 is never reported broken. Many sites answer 401, 403, 405, 406 or 429 to bot
-checks while the link still opens in a browser (for example `forms.gle`). Toasts
-for new notifications show once per notification per browser session. Read state is per user in the access store (the last
+checks while the link still opens in a browser (for example `forms.gle`). A broken
+notification keeps the same id when the failure reason changes, so one link does
+not raise a new alert on each check. Toasts for new notifications show once per
+notification per browser and are silent on first load. Opening the bell panel
+marks the unread items in it as read and stops toasts while it is open. The
+notifications page does not show toasts while it is open. Read state is per user in the access store (the last
 500 notification ids); `POST /api/notifications/read` marks items read.
 
 The bell has a "View all notifications" link, and the sidebar has a

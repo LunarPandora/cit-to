@@ -38,6 +38,7 @@ export function DashboardShell({
 }) {
   const pathname = usePathname();
   const nav = accessRole === 'admin' ? [...NAV, ADMIN_NAV] : NAV;
+  const notificationsOpen = pathname.startsWith('/dashboard/notifications');
 
   const isActive = (href: string) =>
     href === '/dashboard' ? pathname === '/dashboard' : pathname.startsWith(href);
@@ -48,7 +49,7 @@ export function DashboardShell({
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex">
         <div className="flex items-center gap-2 px-4 pb-5 pt-5">
           <BrandMark showTagline={false} />
-          <NotificationBell align="left" className="ml-auto" />
+          <NotificationBell align="left" className="ml-auto" quiet={notificationsOpen} />
         </div>
 
         <nav className="flex flex-1 flex-col gap-0.5 px-3">
@@ -119,7 +120,7 @@ export function DashboardShell({
                 </Link>
               );
             })}
-            <NotificationBell align="right" />
+            <NotificationBell align="right" quiet={notificationsOpen} />
             <SignOutButton compact />
           </nav>
         </header>
