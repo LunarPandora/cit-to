@@ -145,11 +145,13 @@ toast for items that arrive during the session. The feed has three kinds:
 | --- | --- | --- |
 | Pending approval | Admins | Users with role `pending` in the access store. |
 | Expiring soon | All signed-in users | Links whose end date is today or within 7 days. |
-| Broken destination | Approved users | Links whose destination fails a background check (DNS failure, connection error or HTTP 400+). |
+| Broken destination | Approved users | Links whose destination fails a background check (DNS failure, connection error or HTTP 400+). HTTP 401, 403, 405, 406 and 429 count as reachable. |
 
 Destination checks are cached for 30 minutes and run in the background, up to 8
 per feed request. Local and private hosts are skipped, and an uncheckable link
-is never reported broken. Read state is per user in the access store (the last
+is never reported broken. Many sites answer 401, 403, 405, 406 or 429 to bot
+checks while the link still opens in a browser (for example `forms.gle`). Toasts
+for new notifications show once per notification per browser session. Read state is per user in the access store (the last
 500 notification ids); `POST /api/notifications/read` marks items read.
 
 The bell has a "View all notifications" link, and the sidebar has a

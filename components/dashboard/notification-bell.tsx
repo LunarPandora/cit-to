@@ -27,6 +27,52 @@ const KIND_STYLE: Record<NotificationKind, string> = {
 
 const POLL_MS = 60_000;
 const EMPTY: NotificationFeed = { items: [], unread: 0 };
+const NOTIFIED_KEY = 'cit_notified_ids';
+const NOTIFIED_MAX = 300;
+
+// Shared by both bells (sidebar and header) and kept in sessionStorage, so a
+// notification toasts once per browser session even when the feed reorders or
+// the page reloads.
+let notifiedCache: Set<string> | null = null;
+
+function notifiedIds(): Set<string> {
+  if (notifiedCache) return notifiedCache;
+  const set = new Set<string>();
+  try {
+    const raw = window.sessionStorage.getItem(NOTIFIED_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(parsed)) {
+      for (const id of parsed) if (typeof id === 'string') set.add(id);
+    }
+  } catch {
+    // Use the in-memory set when storage is blocked.
+  }
+  notifiedCache = set;
+  return set;
+}
+
+function rememberNotified(ids: string[]): void {
+  if (ids.length === 0) return;
+  const set = notifiedIds();
+  let changed = false;
+  for (const id of ids) {
+    if (!set.has(id)) {
+      set.add(id);
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  try {
+    const keep = Array.from(set).slice(-NOTIFIED_MAX);
+    if (keep.length !== set.size) {
+      set.clear();
+      for (const id of keep) set.add(id);
+    }
+    window.sessionStorage.setItem(NOTIFIED_KEY, JSON.stringify(keep));
+  } catch {
+    // Keep the in-memory set when storage is blocked.
+  }
+}
 
 export function NotificationBell({
   align = 'right',
@@ -39,7 +85,7 @@ export function NotificationBell({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const knownRef = useRef<Set<string> | null>(null);
+  const loadedRef = useRef(false);
 
   const load = useCallback(async () => {
     try {
@@ -48,14 +94,16 @@ export function NotificationBell({
       const data = (await response.json().catch(() => null)) as NotificationFeed | null;
       if (!data || !Array.isArray(data.items)) return;
 
-      const unread = data.items.filter((item) => item.unread);
-      if (knownRef.current) {
-        const fresh = unread.filter((item) => !knownRef.current?.has(item.id));
+      // The first load only records what is already there; it does not toast.
+      if (loadedRef.current) {
+        const seen = notifiedIds();
+        const fresh = data.items.filter((item) => item.unread && !seen.has(item.id));
         for (const item of fresh.slice(0, 3)) {
-          toast(item.title, { description: item.detail });
+          toast(item.title, { id: item.id, description: item.detail });
         }
       }
-      knownRef.current = new Set(data.items.map((item) => item.id));
+      rememberNotified(data.items.map((item) => item.id));
+      loadedRef.current = true;
       setFeed({ items: data.items, unread: data.unread });
     } catch {
       // Keep the last feed when the network drops.

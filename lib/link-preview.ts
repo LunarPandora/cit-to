@@ -225,6 +225,7 @@ type HealthEntry = { value: DestinationHealth; at: number };
 const HEALTH_TTL_MS = 30 * 60 * 1000;
 const HEALTH_MAX = 1000;
 const HEALTH_TIMEOUT_MS = 6000;
+const UNCHECKABLE_STATUSES = new Set([401, 403, 405, 406, 429]);
 const globalHealth = globalThis as unknown as {
   __citDestinationHealth?: Map<string, HealthEntry>;
 };
@@ -295,8 +296,11 @@ export async function checkDestination(raw: string): Promise<DestinationHealth> 
           headers: { 'User-Agent': 'cit.to-link-check/1.0', Accept: '*/*' },
         });
         void response.body?.cancel().catch(() => undefined);
-        result =
-          response.status >= 400
+        // Bot walls and login pages answer 401/403/405/406/429 to this check
+        // while the link still opens in a browser. Treat them as reachable.
+        result = UNCHECKABLE_STATUSES.has(response.status)
+          ? { ok: true, status: response.status, reason: null }
+          : response.status >= 400
             ? { ok: false, status: response.status, reason: `Server returned HTTP ${response.status}` }
             : { ok: true, status: response.status, reason: null };
       } catch (error) {
