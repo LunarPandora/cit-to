@@ -155,7 +155,9 @@ notification keeps the same id when the failure reason changes, so one link does
 not raise a new alert on each check. Toasts for new notifications show once per
 notification per browser and are silent on first load. Opening the bell panel
 marks the unread items in it as read and stops toasts while it is open. The
-notifications page does not show toasts while it is open. Read state is per user in the access store (the last
+notifications page does not show toasts while it is open. Opening the
+notifications page marks the newest unread notifications as read and clears the
+bell badge. Read state is per user in the access store (the last
 500 notification ids); `POST /api/notifications/read` marks items read.
 
 The bell has a "View all notifications" link, and the sidebar has a

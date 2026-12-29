@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   CalendarClock,
@@ -62,11 +62,12 @@ async function markRead(ids: string[]): Promise<void> {
     chunks.push(ids.slice(index, index + 100));
   }
   for (const chunk of chunks) {
-    await fetch('/api/notifications/read', {
+    const response = await fetch('/api/notifications/read', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids: chunk }),
     });
+    if (!response.ok) throw new Error('Could not mark notifications as read.');
   }
 }
 
@@ -74,20 +75,43 @@ export function NotificationsSection({
   rows,
   total,
   query,
-  unreadCount,
   unreadIds,
+  autoUnreadIds,
   capped,
 }: {
   rows: NotificationItem[];
   total: number;
   query: NotificationsQuery;
-  unreadCount: number;
   unreadIds: string[];
+  /** All unread ids in the feed, also outside the active filters. */
+  autoUnreadIds: string[];
   capped: boolean;
 }) {
   const router = useRouter();
   const [search, setSearch] = useState(query.q);
   const [busy, setBusy] = useState(false);
+  const [locallyRead, setLocallyRead] = useState<Set<string>>(() => new Set());
+  const autoMarkedRef = useRef<Set<string>>(new Set());
+
+  // Viewing the notifications page marks the unread items as read and clears
+  // the bell badge in every bell on the page.
+  useEffect(() => {
+    const pending = autoUnreadIds.filter((id) => !autoMarkedRef.current.has(id));
+    if (pending.length === 0) return;
+    for (const id of pending) autoMarkedRef.current.add(id);
+    void (async () => {
+      try {
+        await markRead(pending);
+        setLocallyRead((current) => new Set([...current, ...pending]));
+        window.dispatchEvent(
+          new CustomEvent('cit:notifications-read', { detail: { ids: pending } }),
+        );
+      } catch {
+        // Best effort; allow another try when the page loads again.
+        for (const id of pending) autoMarkedRef.current.delete(id);
+      }
+    })();
+  }, [autoUnreadIds]);
 
   useEffect(() => {
     setSearch(query.q);
@@ -107,11 +131,21 @@ export function NotificationsSection({
   const pages = pageWindow(query.page, totalPages);
   const hasFilter = Boolean(query.q || query.kind || query.filter !== 'all');
 
+  const pendingUnreadIds = unreadIds.filter((id) => !locallyRead.has(id));
+  const pendingUnreadCount = pendingUnreadIds.length;
+  const visibleRows = rows.map((item) =>
+    item.unread && locallyRead.has(item.id) ? { ...item, unread: false } : item,
+  );
+
   async function markAllRead() {
-    if (unreadIds.length === 0 || busy) return;
+    if (pendingUnreadIds.length === 0 || busy) return;
     setBusy(true);
     try {
-      await markRead(unreadIds);
+      await markRead(pendingUnreadIds);
+      setLocallyRead((current) => new Set([...current, ...pendingUnreadIds]));
+      window.dispatchEvent(
+        new CustomEvent('cit:notifications-read', { detail: { ids: pendingUnreadIds } }),
+      );
       router.refresh();
     } catch {
       // Marking read is best effort; the next load shows the real state.
@@ -121,9 +155,11 @@ export function NotificationsSection({
   }
 
   async function openItem(item: NotificationItem) {
-    if (!item.unread) return;
+    if (!item.unread || locallyRead.has(item.id)) return;
     try {
       await markRead([item.id]);
+      setLocallyRead((current) => new Set([...current, item.id]));
+      window.dispatchEvent(new CustomEvent('cit:notifications-read', { detail: { ids: [item.id] } }));
       router.refresh();
     } catch {
       // Best effort.
@@ -246,7 +282,7 @@ export function NotificationsSection({
           <button
             type="button"
             onClick={() => void markAllRead()}
-            disabled={busy || unreadIds.length === 0}
+            disabled={busy || pendingUnreadIds.length === 0}
             className={cn(secondaryButtonClass, 'shrink-0 px-3.5')}
           >
             <CheckCheck className="size-4" />
@@ -255,15 +291,15 @@ export function NotificationsSection({
         </div>
       </div>
 
-      {unreadCount > 0 ? (
+      {pendingUnreadCount > 0 ? (
         <p className={metaLabelClass}>
-          {unreadCount.toLocaleString('en-GB')} unread
+          {pendingUnreadCount.toLocaleString('en-GB')} unread
           {capped ? ` (newest ${NOTIFICATION_PAGE_LIMIT} notifications only)` : ''}
         </p>
       ) : null}
 
       <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
-        {rows.length === 0 ? (
+        {visibleRows.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-16 text-center">
             <span className="grid size-11 place-items-center rounded-full bg-canvas text-ink-soft/60">
               {hasFilter ? <SearchX className="size-5" /> : <Bell className="size-5" />}
@@ -290,7 +326,7 @@ export function NotificationsSection({
           </div>
         ) : (
           <ul className="divide-y divide-line/70">
-            {rows.map((item) => {
+            {visibleRows.map((item) => {
               const Icon = KIND_ICON[item.kind];
               return (
                 <li key={item.id}>

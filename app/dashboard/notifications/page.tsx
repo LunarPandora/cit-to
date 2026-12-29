@@ -51,6 +51,7 @@ export default async function NotificationsPage({
   const all = items ?? [];
   const view = applyNotificationsQuery(all, query);
   const unreadIds = view.unreadIds;
+  const autoUnreadIds = all.filter((item) => item.unread).map((item) => item.id);
 
   return (
     <div className="space-y-6">
@@ -72,8 +73,8 @@ export default async function NotificationsPage({
           rows={view.rows}
           total={view.total}
           query={{ ...query, page: view.page }}
-          unreadCount={unreadIds.length}
           unreadIds={unreadIds.slice(0, NOTIFICATION_PAGE_LIMIT)}
+          autoUnreadIds={autoUnreadIds}
           capped={all.length >= NOTIFICATION_PAGE_LIMIT}
         />
       )}

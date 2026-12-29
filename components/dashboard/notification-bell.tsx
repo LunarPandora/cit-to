@@ -172,6 +172,28 @@ export function NotificationBell({
     }
   }, []);
 
+  // The notifications page clears the badge when it marks items read.
+  useEffect(() => {
+    const onRead = (event: Event) => {
+      const detail = (event as CustomEvent<{ ids?: string[] }>).detail;
+      const ids = detail?.ids;
+      if (!Array.isArray(ids) || ids.length === 0) return;
+      const marked = new Set(ids);
+      setFeed((current) => {
+        let changed = false;
+        const items = current.items.map((item) => {
+          if (!marked.has(item.id) || !item.unread) return item;
+          changed = true;
+          return { ...item, unread: false };
+        });
+        if (!changed) return current;
+        return { items, unread: items.filter((item) => item.unread).length };
+      });
+    };
+    window.addEventListener('cit:notifications-read', onRead);
+    return () => window.removeEventListener('cit:notifications-read', onRead);
+  }, []);
+
   // Opening the panel acknowledges what it shows, so the alert does not come
   // back. New items that arrive while it is open are acknowledged too.
   useEffect(() => {
