@@ -184,8 +184,8 @@ export function DashboardShell({
           </nav>
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
-          <div className="mx-auto w-full max-w-[68rem]">
+        <main className="flex-1 py-6 lg:py-9">
+          <div className="w-full">
             <PageTransition>{children}</PageTransition>
           </div>
         </main>
